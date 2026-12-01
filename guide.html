@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2A1B12">
+<title>Gabay para sa Staff · Rainbrew Inventory</title>
+<link rel="icon" type="image/png" sizes="32x32" href="app-favicon-32.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@500;600;700&display=swap">
+<style>
+/* Same look as the app: one terracotta accent, warm greys. Mobile first, one column. */
+:root{
+  --bg:#F3EEE6;--panel:#FFFDF9;--panel2:#F7F1E8;--line:#E4DACB;--text:#2A1D14;--mute:#665850;
+  --accent:#B84818;--accent-ink:#A03C0E;--accent-soft:rgba(184,72,24,.1);--dark:#2F1E14;--onDark:#F6EDE2;
+  --ok:#27704A;--okbg:#E3F1E8;--warn:#8F5A04;--warnbg:#F6EAD2;--crit:#B3321F;--critbg:#F8E0DB;
+  --display:"Fraunces",Georgia,serif;--sans:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1B120C;--panel:#251A12;--panel2:#2E2118;--line:#3B2C20;--text:#F3E9DD;--mute:#B7A899;
+  --accent:#E8804A;--accent-ink:#F0A06F;--accent-soft:rgba(232,128,74,.16);--dark:#120B07;--onDark:#F3E9DD;
+  --ok:#6CC495;--okbg:#1E3427;--warn:#E3B25B;--warnbg:#3A2D14;--crit:#F08E7E;--critbg:#412019;color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 var(--sans);padding:0 max(16px,env(safe-area-inset-left)) 64px max(16px,env(safe-area-inset-right))}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:28px;padding-top:max(20px,env(safe-area-inset-top))}
+h1,h2,h3{font-family:var(--display);font-weight:600;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,7vw,38px);line-height:1.12}
+h2{font-size:24px;line-height:1.2}
+h3{font-size:18px}
+p{margin:0}
+a{color:var(--accent-ink);font-weight:600}
+.mute{color:var(--mute)}
+.lead{font-size:18px;margin-top:10px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.brand img{width:44px;height:44px;border-radius:10px;background:#fff}
+.brand b{font:600 17px var(--display)}
+.open{display:flex;gap:18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.open .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.url{font-weight:700;overflow-wrap:anywhere}
+#qr{width:116px;height:116px;flex:none;background:#fff;padding:6px;border-radius:10px;display:grid;place-items:center}
+#qr canvas,#qr img{width:100%!important;height:100%!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:10px;background:var(--accent);color:#fff;font:700 16px var(--sans);text-decoration:none;border:0;cursor:pointer;width:fit-content}
+.btn.alt{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:14px}
+.step>header{display:flex;gap:12px;align-items:center}
+.n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--dark);color:var(--onDark);display:grid;place-items:center;font:700 16px var(--sans)}
+ol,ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+li::marker{color:var(--accent-ink);font-weight:700}
+.shots{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+figure{margin:0;display:flex;flex-direction:column;gap:6px;align-items:center;max-width:250px}
+figure img{width:100%;height:auto;border-radius:22px;border:6px solid var(--dark);display:block;background:var(--panel2)}
+figcaption{font-size:14px;color:var(--mute);text-align:center}
+.tip{background:var(--accent-soft);border-radius:10px;padding:12px 14px;font-size:16px}
+.tip b{color:var(--accent-ink)}
+.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:14px;font-weight:700;white-space:nowrap}
+.pill.p{background:var(--warnbg);color:var(--warn)}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--critbg);color:var(--crit)}.pill.m{background:var(--panel2);color:var(--mute);border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%}
+td{padding:9px 0;border-top:1px solid var(--line);vertical-align:top}
+td:first-child{width:1%;white-space:nowrap;padding-right:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 16px}
+summary{cursor:pointer;font-weight:700;padding:14px 0;min-height:48px;display:flex;align-items:center}
+details[open] summary{border-bottom:1px solid var(--line);margin-bottom:12px}
+details p{padding-bottom:14px}
+.staffonly{background:var(--dark);color:var(--onDark);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.staffonly a{color:#F0A06F}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:520px){.open{flex-direction:column-reverse;align-items:flex-start}.two{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="brand"><img src="icon-192.png" alt=""><b>Rainbrew Inventory</b></div>
+  <h1>Gabay para sa Staff</h1>
+  <p class="lead">Paano mag-request ng stock gamit ang phone mo. Limang minuto lang ito.</p>
+</header>
+
+<section class="open" aria-label="Buksan ang app">
+  <div class="t">
+    <b>Buksan sa phone mo</b>
+    <span class="url" id="url">https://rainbrewhr.github.io/rainbrew-inventory/</span>
+    <a class="btn" href="./" id="go">Buksan ang app</a>
+  </div>
+  <div id="qr" role="img" aria-label="QR code para buksan ang app"></div>
+</section>
+
+<section class="step" id="s1">
+  <header><span class="n">1</span><h2>I-install sa phone</h2></header>
+  <p>Para parang regular na app at mabilis buksan, idagdag ito sa Home Screen. Ang pangalan nito ay <b>Inventory</b>.</p>
+  <div class="two">
+    <div><h3>Android (Chrome)</h3><ol><li>Pindutin ang <b>⋮</b> sa itaas.</li><li>Piliin ang <b>Install app</b> o <b>Add to Home screen</b>.</li></ol></div>
+    <div><h3>iPhone (Safari)</h3><ol><li>Pindutin ang <b>Share</b> (parisukat na may arrow).</li><li>Piliin ang <b>Add to Home Screen</b>.</li></ol></div>
+  </div>
+  <p class="tip"><b>iPhone:</b> kailangan ito para makatanggap ng abiso (para sa stock keeper). Para sa pag-request, puwede na rin sa Safari.</p>
+</section>
+
+<section class="step" id="s2">
+  <header><span class="n">2</span><h2>Gumawa ng account</h2></header>
+  <div class="shots"><figure><img src="guide/1-create-account.jpg" alt="Create account screen na may pangalan, role, email at password" loading="lazy"><figcaption>Create account</figcaption></figure></div>
+  <ol>
+    <li>Pindutin ang <b>Create account</b>.</li>
+    <li><b>Your name:</b> ilagay ang buo mong pangalan.</li>
+    <li><b>What do you do?</b> piliin ang <b>Request items for my station</b>.</li>
+    <li>Ilagay ang <b>Email</b> at <b>Password</b> (hindi bababa sa 8 letra o numero). Itala ang password mo.</li>
+    <li>Pindutin ang <b>Create account</b>.</li>
+  </ol>
+  <p class="tip">Kung may lumabas na <b>"Check your email"</b>, buksan ang email mo, pindutin ang link para mag-confirm, tapos bumalik at pindutin ang <b>Sign in</b>.</p>
+</section>
+
+<section class="step" id="s3">
+  <header><span class="n">3</span><h2>Piliin ang station mo</h2></header>
+  <div class="shots"><figure><img src="guide/2-station.jpg" alt="Screen na nagtatanong kung saang station ka" loading="lazy"><figcaption>Isang beses lang ito</figcaption></figure></div>
+  <p>Sa unang pagpasok, itatanong kung saang station ka. Piliin ang station mo (hal. <b>KITCHEN STATION</b>) at pindutin ang <b>Continue</b>. Dito mapupunta ang mga request mo.</p>
+  <p class="tip">Maling station ang napili? Sabihin sa Admin para mapalitan.</p>
+</section>
+
+<section class="step" id="s4">
+  <header><span class="n">4</span><h2>Mag-request ng stock</h2></header>
+  <div class="shots">
+    <figure><img src="guide/3a-search.jpg" alt="Paghahanap ng item sa New request" loading="lazy"><figcaption>I-type ang pangalan ng item</figcaption></figure>
+    <figure><img src="guide/3b-request-filled.jpg" alt="Request na may dalawang item at quantity" loading="lazy"><figcaption>Ilagay ang dami</figcaption></figure>
+  </div>
+  <ol>
+    <li>Pindutin ang malaking <b>+</b> sa kanang-ibaba. Nakahanda na ang <b>Search</b> kaya puwede ka nang mag-type.</li>
+    <li>I-type ang pangalan ng item (hal. <b>coffee</b>) at pindutin ito sa listahan.</li>
+    <li>Ilagay ang <b>Qty</b> gamit ang <b>+</b> at <b>−</b>, o i-type ang numero.</li>
+    <li>Ulitin para sa iba pang item.</li>
+    <li>Pindutin ang <b>Send request</b>. Lalabas ang <b>"Sent · REQ-…"</b> na may request number mo.</li>
+  </ol>
+  <p class="tip"><b>Mali ang nadagdag?</b> Pindutin ang <b>×</b> sa tabi nito. <b>Walang item sa listahan?</b> I-type ang pangalan at piliin ang <b>Add "…" as a new product</b>. Hindi mawawala ang mga na-type mo kahit lumipat ka ng screen (basta hindi mo isinasara ang app), hanggang hindi mo pa ito naipapadala.</p>
+</section>
+
+<section class="step" id="s5">
+  <header><span class="n">5</span><h2>Tingnan kung nailabas na</h2></header>
+  <div class="shots"><figure><img src="guide/4-my-requests.jpg" alt="Listahan ng My requests na may status" loading="lazy"><figcaption>Requests › My requests</figcaption></figure></div>
+  <p>Pindutin ang <b>Requests</b> sa menu (☰), tapos ang tab na <b>My requests</b>. Makikita ang bawat request mo at ang status nito:</p>
+  <table>
+    <tr><td><span class="pill p">Pending</span></td><td>Naghihintay pa ng stock room.</td></tr>
+    <tr><td><span class="pill p">Partial</span></td><td>May nailabas na, pero may kulang pa.</td></tr>
+    <tr><td><span class="pill ok">Released</span></td><td>Nailabas na. Kunin sa stock room.</td></tr>
+    <tr><td><span class="pill bad">Rejected</span></td><td>Hindi naaprubahan. Tingnan ang note, o magtanong sa stock keeper.</td></tr>
+    <tr><td><span class="pill m">Cancelled</span></td><td>Kinansela ng Admin.</td></tr>
+  </table>
+</section>
+
+<section class="step" id="s6">
+  <header><span class="n">6</span><h2>Kapag ubos na sa stock room</h2></header>
+  <div class="shots"><figure><img src="guide/6-request-to-buy.jpg" alt="Request to buy screen" loading="lazy"><figcaption>Request to buy</figcaption></figure></div>
+  <p>Kung ang stock room mismo ang kulang, pindutin ang <b>kariton</b> sa itaas ng <b>+</b> (o ang tab na <b>Request to buy</b>). Pareho ito ng New request: hanapin ang item, ilagay ang dami, at <b>Send buy request</b>. Makikita agad ito ng procurement.</p>
+</section>
+
+<section class="step" id="s7">
+  <header><span class="n">7</span><h2>Tingnan ang stock</h2></header>
+  <div class="shots"><figure><img src="guide/5-stock.jpg" alt="Stock list na may status" loading="lazy"><figcaption>Stock</figcaption></figure></div>
+  <p>Sa <b>Stock</b> makikita mo kung magkano pa ang natitira. Mag-search ng pangalan, o pindutin ang <b>Critical / out</b> o <b>Low</b> para makita ang paubos na.</p>
+</section>
+
+<section aria-label="Mga tanong">
+  <h2 style="margin-bottom:12px">Mga madalas itanong</h2>
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <details><summary>Nakalimutan ko ang password.</summary><p>Sabihin sa Admin. Siya ang makakapag-reset nito.</p></details>
+    <details><summary>Mali ang naipadala kong request.</summary><p>Sabihin agad sa stock keeper o Admin bago ito ma-release. Puwede nilang baguhin ang dami, alisin ang item, o i-cancel ang request.</p></details>
+    <details><summary>Lumabas ang "You are offline".</summary><p>Wala kang internet. Kumonekta ulit at pindutin ang <b>Try again</b>.</p></details>
+    <details><summary>Hindi ko makita ang item na kailangan ko.</summary><p>I-type ang pangalan sa search at piliin ang <b>Add "…" as a new product</b>. Kung may nakalista na pero iba ang spelling, subukan ang isang salita lang (hal. <b>coffee</b>).</p></details>
+    <details><summary>Paano ko malalaman ang request number ko?</summary><p>Lumalabas ito pagkatapos mong mag-send ("Sent · REQ-1201-8"), at nasa <b>My requests</b> din.</p></details>
+  </div>
+</section>
+
+<section class="staffonly" aria-label="Para sa stock keeper at admin">
+  <h2>Para sa Stock Keeper at Admin</h2>
+  <ul>
+    <li><b>Stock room › Release:</b> lalabas dito ang mga request ng station. Ilagay ang dami at <b>Release</b>, o <b>Reject</b> na may dahilan.</li>
+    <li><b>Mga abiso:</b> pindutin ang kampana at <b>Turn on alerts on this device</b>. Darating <b>agad</b> ang bagong request, at <b>isang buod tuwing 7 PM</b> para sa low at critical stock.</li>
+    <li><b>Buying:</b> piliin ang kailangang bilhin sa <b>Buy list</b>, i-type ang nabili, at pindutin ang <b>Received</b>.</li>
+    <li><b>Manage › People:</b> dito inaaprubahan at itinatakda ang role at station ng mga account (Admin lang).</li>
+  </ul>
+</section>
+
+<p class="mute" style="text-align:center;font-size:15px">May hindi gumana? Sabihin sa Admin kung anong screen at ano ang pinindot mo.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(function(){
+  var url = new URL('./', location.href).href;
+  document.getElementById('url').textContent = url;
+  document.getElementById('go').href = url;
+  try { new QRCode(document.getElementById('qr'), { text: url, width: 116, height: 116, correctLevel: QRCode.CorrectLevel.M }); }
+  catch (e) { document.getElementById('qr').style.display = 'none'; }
+})();
+</script>
+</body>
+</html>
