@@ -610,10 +610,10 @@
   V.history = async function (box, mine) {
     var sts = await R.stations(), st = F.hist, canMov = isOps();
     box.innerHTML = '<div class="card"><div class="row"><h2 class="grow">' + (mine ? 'My requests' : 'History') + '</h2><button class="btn alt sm" id="hp">Print slips (A6)</button><button class="btn alt sm" id="hc">CSV</button></div></div>' +
-      fbar([{ t: 's', k: 'q', ph: 'ID, e.g. REQ-1104-1' }].concat(mine || !canMov ? [] : [{ t: 's', k: 'item', ph: 'Item name (movements)' }]).concat([
+(mine ? '<details class="card fdet"><summary><b>Filter my requests</b></summary>' : '') +       fbar([{ t: 's', k: 'q', ph: 'ID, e.g. REQ-1104-1' }].concat(mine || !canMov ? [] : [{ t: 's', k: 'item', ph: 'Item name (movements)' }]).concat([
         { t: 'c', k: 'type', ph: 'Any type', o: [{ value: 'Transfer', label: 'Station request' }, { value: 'Purchase', label: 'Buy request' }] },
         { t: 'c', k: 'status', ph: 'Any status', o: ['Pending', 'Partial', 'Released', 'Received', 'Rejected', 'Cancelled'] }, { t: 'c', k: 'stn', ph: 'Any station', o: sts },
-        { t: 'd', k: 'from', ph: 'From' }, { t: 'd', k: 'to', ph: 'To' }]), st) + '<div id="hr"></div>';
+        { t: 'd', k: 'from', ph: 'From' }, { t: 'd', k: 'to', ph: 'To' }]), st) + (mine ? '</details>' : '') + '<div id="hr"></div>';
     var out = $('#hr', box), last = { reqs: [], mv: [] }, timer;
     async function run() {
       out.innerHTML = '<div class="skeleton"></div>';
