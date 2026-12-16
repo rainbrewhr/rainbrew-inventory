@@ -22,7 +22,10 @@
     'table{width:100%;border-collapse:collapse;table-layout:fixed;margin:4px 0 8px}th,td{border:1px solid #444;padding:3px 5px;text-align:left;vertical-align:top;font-size:11px;overflow-wrap:anywhere;word-break:break-word}' +
     'td{height:19px}th{background:#eee}td.n,th.n{text-align:right}.c{text-align:center}.t{font-size:15px;font-weight:bold}.m{font-size:11px}' +
     '.sig{margin-top:14px}.gen{font-size:10px;color:#444}.slip{page-break-after:always}.slip:last-child{page-break-after:auto}.hd{text-align:center;margin-bottom:8px}.hd p{margin:2px 0}.no{color:#666}' +
-    '.lg{display:block;margin:0 auto 4px;height:15mm;width:auto}.slip .lg{height:10mm}tr{page-break-inside:avoid}';
+    '.lg{display:block;margin:0 auto 4px;height:15mm;width:auto}.slip .lg{height:10mm}tr{page-break-inside:avoid}' +
+    'table.is td{height:30px}table.is th{font-size:10.5px}table.meta td{height:auto;padding:5px 7px}table.meta td b{display:block;font-size:9.5px;font-weight:normal;color:#444;text-transform:uppercase;letter-spacing:.04em}' +
+    '.sigs{display:flex;gap:18px;margin-top:26px}.sigs div{flex:1;font-size:10.5px}.sigs i{display:block;border-top:1px solid #000;margin-top:34px;padding-top:3px;font-style:normal;font-size:10px;color:#333}' +
+    '.sheet h2{margin:12px 0 3px}.sheet .t{margin:2px 0}.fld{display:inline-block;border-bottom:1px solid #000;min-width:55mm;height:14px}';
   function printHtml(title, body, size) {
     var f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -70,6 +73,48 @@
       '<table><colgroup><col style="width:38%"><col style="width:12%"><col style="width:14%"><col style="width:36%"></colgroup><thead><tr><th>Item</th><th class="n">Qty</th><th>Unit</th><th>Stock Room / Location</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '<p class="sig">Prepared / checked by: ____________________</p><p class="gen">Generated: ' + esc(nowManila()) + ' (Manila)</p></section>';
   }
+  /* ---------- A4 issue sheets: one page per request, with Released / Received columns and signatures ---------- */
+  function locOf(it) { return it ? (it.stocked_at || []).join(' / ') : ''; }
+  function sigBlock() { return '<div class="sigs"><div>Released by (stock room)<i>Name · signature · date and time</i></div><div>Received by (station)<i>Name · signature · date and time</i></div><div>Checked by<i>Name · signature · date and time</i></div></div>'; }
+  function issueSheet(r) {
+    var open = r.status === 'Pending' || r.status === 'Partial', buy = r.type === 'Purchase';
+    var ls = (r.request_items || []).filter(function (l) { return l.status !== 'Removed' && l.status !== 'Cancelled'; });
+    var rows = ls.map(function (l, i) {
+      var it = S.map.get(l.item_id), done = Number(l.fulfilled_qty) || 0;
+      return '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(l.items && l.items.name) + '</td><td>' + esc(l.unit || '') + '</td><td>' + esc(locOf(it)) + '</td><td class="n">' + fmt(l.requested_qty) + '</td><td class="n">' + (open && it ? fmt(it.current_stock) : '') + '</td><td class="n">' + (done ? fmt(done) : '') + '</td><td></td><td></td></tr>';
+    });
+    for (var k = 0; k < 3; k++) rows.push('<tr><td class="n">' + (ls.length + k + 1) + '</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>');
+    return '<section class="slip sheet"><div class="c"><img class="lg" src="' + LOGO + '" alt="Rainbrew"><b>RAINBREW COFFEE SHOP</b></div><div class="c t">' + (buy ? 'BUY REQUEST SHEET' : 'STOCK ISSUE SHEET') + '</div><div class="c"><b>' + esc(r.id) + '</b></div>' +
+      '<table class="meta"><colgroup><col style="width:25%"><col style="width:25%"><col style="width:25%"><col style="width:25%"></colgroup><tbody><tr><td><b>Date requested</b>' + esc(when(r.created_at)) + '</td><td><b>Requested by</b>' + esc(r.requester_name || '') + '</td><td><b>Deliver to (station)</b>' + esc(r.station || '') + '</td><td><b>Status</b>' + esc(r.status) + '</td></tr>' + (r.notes ? '<tr><td colspan="4"><b>Note</b>' + esc(r.notes) + '</td></tr>' : '') + '</tbody></table>' +
+      '<table class="is"><colgroup>' + [4, 27, 7, 17, 9, 8, 9, 10, 9].map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup><thead><tr><th class="n">#</th><th>Item</th><th>Unit</th><th>Stock room / location</th><th class="n">Requested</th><th class="n">In stock</th><th class="n">Released</th><th>Received</th><th>Remarks</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>' +
+      sigBlock() + '<p class="gen" style="margin-top:12px">Generated: ' + esc(nowManila()) + ' (Manila) · Keep the signed copy with the station\'s records.</p></section>';
+  }
+  function pickListHtml(reqs) {
+    var agg = {}, n = 0;
+    reqs.filter(function (r) { return r.type === 'Transfer' && (r.status === 'Pending' || r.status === 'Partial'); }).forEach(function (r) {
+      n++;
+      (r.request_items || []).filter(function (l) { return l.status === 'Pending' || l.status === 'Partial'; }).forEach(function (l) {
+        var a = agg[l.item_id] || (agg[l.item_id] = { it: S.map.get(l.item_id), name: l.items && l.items.name, unit: l.unit, qty: 0, forWho: [] });
+        a.qty += Number(l.remaining_qty); a.forWho.push((r.station || '?') + ' ' + fmt(l.remaining_qty) + ' (' + r.id + ')');
+      });
+    });
+    var groups = {};
+    Object.keys(agg).forEach(function (k) { var a = agg[k], g = locOf(a.it) || 'No location set'; (groups[g] = groups[g] || []).push(a); });
+    var names = Object.keys(groups).sort();
+    if (!names.length) return '';
+    return '<section class="sheet"><div class="c"><img class="lg" src="' + LOGO + '" alt="Rainbrew"><b>RAINBREW COFFEE SHOP</b></div><div class="c t">PICK LIST</div><div class="c">' + n + ' open request(s) · walk the stock room once, tick each item as you pick it</div>' +
+      names.map(function (g) {
+        return '<h2>' + esc(g) + '</h2><table class="is"><colgroup>' + [6, 28, 7, 9, 9, 28, 13].map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup><thead><tr><th>Picked</th><th>Item</th><th>Unit</th><th class="n">To pick</th><th class="n">In stock</th><th>For (station · request)</th><th>Remarks</th></tr></thead><tbody>' +
+          groups[g].sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).map(function (a) { return '<tr><td></td><td>' + esc(a.name) + '</td><td>' + esc(a.unit || '') + '</td><td class="n"><b>' + fmt(a.qty) + '</b></td><td class="n">' + (a.it ? fmt(a.it.current_stock) : '') + '</td><td>' + esc(a.forWho.join('; ')) + '</td><td></td></tr>'; }).join('') + '</tbody></table>';
+      }).join('') + '<p class="gen" style="margin-top:10px">Generated: ' + esc(nowManila()) + ' (Manila)</p></section>';
+  }
+  function blankSheet() {
+    var rows = []; for (var k = 1; k <= 22; k++) rows.push('<tr><td class="n">' + k + '</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>');
+    return '<section class="slip sheet"><div class="c"><img class="lg" src="' + LOGO + '" alt="Rainbrew"><b>RAINBREW COFFEE SHOP</b></div><div class="c t">STOCK ISSUE SHEET</div>' +
+      '<p class="m" style="margin:10px 0 6px">Date: <span class="fld"></span> &nbsp; Station: <span class="fld"></span> &nbsp; Requested by: <span class="fld"></span></p>' +
+      '<table class="is"><colgroup>' + [5, 37, 9, 12, 12, 12, 13].map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup><thead><tr><th class="n">#</th><th>Item</th><th>Unit</th><th class="n">Requested</th><th class="n">Released</th><th>Received</th><th>Remarks</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>' + sigBlock() + '</section>';
+  }
+  function printSheets(list, title) { if (!list.length) return toast('Nothing to print', true); printHtml(title || 'Issue sheets', list.map(issueSheet).join(''), 'A4'); }
   function printSlips(list, title) { if (!list.length) return toast('Nothing to print', true); printHtml(title || 'Request slips', list.map(slip).join(''), 'A6'); }
 
   /* ---------- filter bars ---------- */
@@ -201,7 +246,7 @@
     await R.loadCatalog(true);
     var sts = await R.stations(), st = F.release;
     var reqs = await q(R.requestSelect('Transfer'));
-    box.innerHTML = '<div class="card"><div class="row"><h2 class="grow">Release</h2><button class="btn alt sm" id="pa">Print all open (A6)</button></div><p class="muted">' + reqs.length + ' open station request(s)</p></div>' +
+    box.innerHTML = '<div class="card"><div class="row"><h2 class="grow">Release</h2><button class="btn alt sm" id="pa">Print…</button></div><p class="muted">' + reqs.length + ' open station request(s)</p></div>' +
       fbar([{ t: 's', k: 'q', ph: 'Search ID or requester…' }, { t: 'c', k: 'stn', ph: 'All stations', o: sts }, { t: 'c', k: 'status', ph: 'Pending + Partial', o: ['Pending', 'Partial'] }], st) + '<div id="rl"></div>';
     function visible() {
       var t = (st.q || '').toLowerCase();
@@ -214,7 +259,7 @@
       vis.forEach(function (r) {
         var c = document.createElement('div'); c.className = 'card';
         var lines = R.openLines(r);
-        c.innerHTML = '<div class="row"><h2 class="grow">' + esc(r.id) + ' → ' + esc(r.station || '') + '</h2>' + pill(r.status) + '<button class="btn alt sm" data-pr>Print A6</button></div>' +
+        c.innerHTML = '<div class="row"><h2 class="grow">' + esc(r.id) + ' → ' + esc(r.station || '') + '</h2>' + pill(r.status) + '<button class="btn alt sm" data-p4>Print A4</button><button class="btn alt sm" data-pr>A6</button></div>' +
           '<p class="muted">' + esc(r.requester_name || '') + ' · ' + esc(when(r.created_at)) + (r.notes ? ' · ' + esc(r.notes) : '') + '</p>' +
           '<div class="tbl"><table><thead><tr><th>Item</th><th class="num">Asked</th><th class="num">In stock</th><th class="num">Release</th>' + (R.role() === 'Admin' ? '<th></th>' : '') + '</tr></thead><tbody>' +
           lines.map(function (l) {
@@ -222,6 +267,7 @@
             return '<tr data-line="' + l.id + '"><td>' + esc(l.items.name) + '<div class="muted">' + esc(l.unit || '') + (it && it.stocked_at && it.stocked_at.length ? ' · ' + esc(it.stocked_at.join(' / ')) : '') + '</div></td><td class="num">' + fmt(l.remaining_qty) + '</td><td class="num">' + fmt(s) + '</td><td class="num"><input type="number" min="0" step="any" inputmode="decimal" value="' + def + '" style="width:92px"></td>' + (R.role() === 'Admin' ? '<td>' + lineBtns(l, r.status) + '</td>' : '') + '</tr>';
           }).join('') + '</tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" data-go>Release</button><button class="btn alt" data-no>Reject</button>' + adminBtns(r.id, r.status) + '</div>';
         $('[data-pr]', c).onclick = function () { printSlips([r], r.id); };
+        $('[data-p4]', c).onclick = function () { printSheets([r], r.id); };
         $('[data-go]', c).onclick = function (e) {
           act(e.currentTarget, async function () {
             var ls = [].map.call(c.querySelectorAll('tr[data-line]'), function (tr) { return { line_id: +tr.dataset.line, qty: +$('input', tr).value }; }).filter(function (x) { return x.qty > 0; });
@@ -240,7 +286,29 @@
     }
     bindAdmin($('#rl', box), function () { return R.show('release'); });
     wire(box, st, draw); draw();
-    $('#pa', box).onclick = function () { printSlips(visible(), 'Open requests'); };
+    $('#pa', box).onclick = function () {
+      var vis = visible();
+      var opt = function (k, t, d, ic) { return '<button type="button" class="pchoice" data-pk="' + k + '"><span class="ico accent">' + R.icon(ic) + '</span><span><b>' + t + '</b><small>' + d + '</small></span></button>'; };
+      R.ui.popup({ title: 'Print', icon: 'print', tone: 'accent',
+        body: '<p class="muted" style="margin:0 0 10px">' + vis.length + ' open request(s) shown.</p><div class="pchoices">' +
+          opt('sheets', 'Issue sheets (A4)', 'One page per request with Released and Received columns and signature lines.', 'req') +
+          opt('pick', 'Pick list by stock room (A4)', 'Every open item added up and grouped by location, so you walk the shelves once.', 'room') +
+          opt('slips', 'Request slips (A6)', 'Small slips, one per request.', 'release') +
+          opt('blank', 'Blank issue sheet (A4)', 'Empty form to fill in by hand.', 'edit') + '</div>',
+        actions: [{ label: 'Close', kind: 'alt', value: null }] });
+      setTimeout(function () {
+        var m = document.querySelector('.modal'); if (!m) return;
+        m.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-pk]'); if (!b) return; var k = b.dataset.pk, x = m.querySelector('[data-x]'); if (x) x.click();
+          setTimeout(function () {
+            if (k === 'sheets') printSheets(vis, 'Issue sheets');
+            else if (k === 'slips') printSlips(vis, 'Open requests');
+            else if (k === 'pick') { var h = pickListHtml(vis); if (!h) return toast('No open station requests to pick', true); printHtml('Pick list', h, 'A4'); }
+            else printHtml('Blank issue sheet', blankSheet(), 'A4');
+          }, 80);
+        });
+      }, 0);
+    };
   };
 
   /* ---------- Buy list: see every product first, tick what needs buying, then work the list by supplier ---------- */
@@ -639,7 +707,7 @@
       if (r[0].error) { out.innerHTML = '<div class="card">' + esc(r[0].error.message) + '</div>'; return; }
       last.reqs = r[0].data || []; last.mv = (r[1] && r[1].data) || [];
       out.innerHTML = last.reqs.map(function (x) {
-        return '<div class="card"><div class="row"><h2 class="grow">' + esc(x.id) + (x.station ? ' · ' + esc(x.station) : '') + '</h2>' + pill(x.status) + '<button class="btn alt sm" data-pr="' + esc(x.id) + '">Print A6</button>' + adminBtns(x.id, x.status) + '</div>' +
+        return '<div class="card"><div class="row"><h2 class="grow">' + esc(x.id) + (x.station ? ' · ' + esc(x.station) : '') + '</h2>' + pill(x.status) + '<button class="btn alt sm" data-p4="' + esc(x.id) + '">Print A4</button><button class="btn alt sm" data-pr="' + esc(x.id) + '">A6</button>' + adminBtns(x.id, x.status) + '</div>' +
           '<p class="muted">' + esc(x.requester_name || '') + ' · ' + esc(when(x.created_at)) + (x.notes ? ' · ' + esc(x.notes) : '') + '</p><div class="tbl"><table><tbody>' +
           (x.request_items || []).map(function (l) { return '<tr><td>' + esc(l.items ? l.items.name : '') + '</td><td class="num">' + fmt(l.fulfilled_qty) + ' / ' + fmt(l.requested_qty) + ' ' + esc(l.unit || '') + '</td><td>' + pill(l.status) + '</td>' + (R.role() === 'Admin' ? '<td>' + lineBtns(l, x.status) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div></div>';
       }).join('') || '<div class="card">' + R.ui.empty(mine ? 'req' : 'search', mine ? 'No requests yet' : 'No requests found', mine ? 'Tap the + button to send your first request.' : 'Try a different ID, status or date range.') + '</div>';
@@ -652,8 +720,9 @@
     function later() { clearTimeout(timer); timer = setTimeout(run, 250); }
     wire(box, st, later);
     out.addEventListener('click', function (e) {
-      var p = e.target.closest('[data-pr]');
+      var p = e.target.closest('[data-pr]'), p4 = e.target.closest('[data-p4]');
       if (p) printSlips(last.reqs.filter(function (x) { return x.id === p.dataset.pr; }), p.dataset.pr);
+      if (p4) printSheets(last.reqs.filter(function (x) { return x.id === p4.dataset.p4; }), p4.dataset.p4);
     });
     bindAdmin(out, run);
     $('#hp', box).onclick = function () { printSlips(last.reqs, 'Request slips'); };
