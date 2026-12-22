@@ -12,15 +12,17 @@
   var REQUESTERS = ['Admin', 'Stock Keeper', 'Station Staff', 'Requester'];
 
   var APPS = {
-    all: { title: '', tabs: ['dash', 'stock', 'release', 'prod', 'receive', 'buy', 'req', 'buyreq', 'mine', 'waste', 'swaste', 'count', 'reports', 'items', 'places', 'users', 'history'] },
-    admin: { title: 'Admin', tabs: ['dash', 'stock', 'release', 'prod', 'receive', 'buy', 'req', 'buyreq', 'waste', 'count', 'reports', 'items', 'places', 'users', 'history'] },
-    stockkeeper: { title: 'Stock Keeper', tabs: ['release', 'prod', 'receive', 'waste', 'count', 'stock', 'dash', 'reports', 'history'] },
-    procurement: { title: 'Procurement', tabs: ['buy', 'release', 'receive', 'stock', 'dash', 'reports', 'history'] },
+    all: { title: '', tabs: ['home', 'log', 'dash', 'stock', 'release', 'prod', 'receive', 'buy', 'req', 'buyreq', 'mine', 'waste', 'swaste', 'count', 'reports', 'items', 'places', 'users', 'history'] },
+    admin: { title: 'Admin', tabs: ['home', 'log', 'dash', 'stock', 'release', 'prod', 'receive', 'buy', 'req', 'buyreq', 'waste', 'count', 'reports', 'items', 'places', 'users', 'history'] },
+    stockkeeper: { title: 'Stock Keeper', tabs: ['home', 'log', 'release', 'prod', 'receive', 'waste', 'count', 'stock', 'dash', 'reports', 'history'] },
+    procurement: { title: 'Procurement', tabs: ['home', 'log', 'buy', 'release', 'receive', 'stock', 'dash', 'reports', 'history'] },
     request: { title: 'Request', tabs: ['req', 'buyreq', 'mine', 'stock', 'swaste'] }
   };
   var TABS = {
+    home: { label: 'Home', roles: OPS, view: function (b) { return RB.views.home(b); } },
+    log: { label: 'Log release', roles: OPS, view: function (b) { return RB.views.log(b); } },
     dash: { label: 'Dashboard', roles: OPS.concat('Viewer'), view: vDash },
-    release: { label: 'Release', roles: OPS, view: function (b) { return RB.views.release(b); } },
+    release: { label: 'Release requests', roles: OPS, view: function (b) { return RB.views.release(b); } },
     prod: { label: 'Production', roles: ['Admin', 'Stock Keeper'], view: function (b) { return RB.views.prod(b); } },
     receive: { label: 'Receive delivery', roles: OPS, view: vReceive },
     buy: { label: 'Buy list', roles: OPS, view: function (b) { return RB.views.buy(b); } },
@@ -49,6 +51,7 @@
 
   /* ---------- icons (Lucide paths, inlined so there is nothing extra to load) ---------- */
   var ICONS = {
+    home: '<path d="M3 10.5L12 3l9 7.5V21h-6v-7H9v7H3z"/>',
     dash: '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',
     stock: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
     release: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
@@ -83,22 +86,22 @@
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
   };
-  var TAB_ICON = { prod: 'prod', dash: 'dash', stock: 'stock', release: 'release', receive: 'receive', buy: 'buy', req: 'req', buyreq: 'buyreq', waste: 'waste', count: 'count', reports: 'reports', items: 'items', places: 'places', users: 'users', history: 'history', mine: 'mine', swaste: 'waste' };
+  var TAB_ICON = { home: 'home', log: 'release', prod: 'prod', dash: 'dash', stock: 'stock', release: 'release', receive: 'receive', buy: 'buy', req: 'req', buyreq: 'buyreq', waste: 'waste', count: 'count', reports: 'reports', items: 'items', places: 'places', users: 'users', history: 'history', mine: 'mine', swaste: 'waste' };
   function icon(name, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>'; }
   function initials(name) { return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (p) { return p[0].toUpperCase(); }).join('') || '?'; }
 
   // Sidebar pages; each page groups related screens as tabs inside it.
   var PAGES = [
-    { id: 'home', label: 'Dashboard', sub: 'Today at a glance', icon: 'dash', tabs: ['dash'] },
+    { id: 'home', label: 'Home', sub: 'Log release, today', icon: 'home', tabs: ['home', 'log'] },
     { id: 'stock', label: 'Stock', sub: 'Levels and item details', icon: 'stock', tabs: ['stock'] },
     { id: 'room', label: 'Stock room', sub: 'Release, production, count', icon: 'room', tabs: ['release', 'prod', 'count', 'waste'] },
     { id: 'buying', label: 'Buying', sub: 'Buy list and deliveries', icon: 'buy', tabs: ['buy', 'receive'] },
     { id: 'requests', label: 'Requests', sub: 'Ask for stock or to buy', icon: 'req', tabs: ['req', 'buyreq', 'mine', 'swaste'] },
-    { id: 'records', label: 'Records', sub: 'Reports and history', icon: 'reports', tabs: ['reports', 'history'] },
+    { id: 'records', label: 'Records', sub: 'Dashboard, reports, history', icon: 'reports', tabs: ['dash', 'reports', 'history'] },
     { id: 'manage', label: 'Manage', sub: 'Items, places, people', icon: 'items', tabs: ['items', 'places', 'users'] }
   ];
   function pageOf(tab) { return PAGES.filter(function (p) { return p.tabs.indexOf(tab) >= 0; })[0]; }
-  var LANDING = { 'Admin': 'dash', 'Stock Keeper': 'release', 'Procurement Officer': 'buy', 'Station Staff': 'req', 'Requester': 'req', 'Viewer': 'dash' };
+  var LANDING = { 'Admin': 'home', 'Stock Keeper': 'home', 'Procurement Officer': 'home', 'Station Staff': 'req', 'Requester': 'req', 'Viewer': 'dash' };
   var root = document.getElementById('root');
   var S = { user: null, profile: null, items: [], map: new Map(), stations: null, suppliers: null };
   var cur = null, navToken = 0, main = null;
@@ -123,7 +126,7 @@
     try { await fn(); } catch (e) { toast((e && e.message) || String(e), true); }
     finally { if (btn) btn.disabled = false; }
   }
-  var READ_ONLY_RPC = { catalog: 1, next_id: 1, push_public_key: 1, save_push_subscription: 1, delete_push_subscription: 1 };
+  var READ_ONLY_RPC = { catalog: 1, release_home: 1, next_id: 1, push_public_key: 1, save_push_subscription: 1, delete_push_subscription: 1 };
   async function rpc(name, args) {
     var r = await sb.rpc(name, args || {});
     if (r.error) throw new Error(r.error.message);
@@ -479,7 +482,7 @@
       '<nav class="tabs" aria-label="Primary">' + pages.map(function (p) { return '<button data-page="' + p.id + '" title="' + esc(p.label + ' · ' + p.sub) + '">' + icon(p.icon) + '<span class="nl"><b>' + esc(p.label) + '</b><small>' + esc(p.sub) + '</small></span><em class="badge hide" data-badge="' + p.id + '"></em></button>'; }).join('') + '</nav>' +
       '<button class="collapse" id="collapse" type="button" aria-label="Collapse menu" aria-expanded="true" title="Collapse menu">' + icon('chevr') + '<span>Collapse</span></button>' +
       '<div class="userrow"><span class="avatar" aria-hidden="true">' + esc(initials(profile.name)) + '</span><div class="usertxt"><b>' + esc(profile.name) + '</b><span>' + esc(profile.role) + '</span></div><button class="icon-btn" id="so" aria-label="Sign out" title="Sign out">' + icon('logout') + '</button></div></aside>' +
-      '<div class="col"><header class="cmd"><button class="icon-btn menu" id="menu" aria-label="Open menu">' + icon('menu') + '</button><div class="ptitle"><h1 id="ptitle"></h1><p id="psub"></p></div><div class="sp"></div><a class="icon-btn" href="guide.html" target="_blank" rel="noopener" aria-label="How to use this app" title="How to use this app">' + icon('info') + '</a>' + (ALERT_ROLES.indexOf(profile.role) >= 0 ? '<button class="icon-btn bell" id="bell" aria-label="Stock alerts" title="Stock alerts">' + icon('bell') + '<em class="bell-n hide" id="bell-n"></em></button>' : '') + '<button class="icon-btn" id="theme"></button></header><div class="subnav" id="subnav" role="tablist"></div><main id="main"></main></div>' +
+      '<div class="col"><header class="cmd"><button class="icon-btn menu" id="menu" aria-label="Open menu">' + icon('menu') + '</button><img class="hlogo" src="logo.png" alt="" width="44" height="44"><div class="ptitle"><h1 id="ptitle"></h1><p id="psub"></p></div><div class="sp"></div><a class="icon-btn" href="guide.html" target="_blank" rel="noopener" aria-label="How to use this app" title="How to use this app">' + icon('info') + '</a>' + (ALERT_ROLES.indexOf(profile.role) >= 0 ? '<button class="icon-btn bell" id="bell" aria-label="Stock alerts" title="Stock alerts">' + icon('bell') + '<em class="bell-n hide" id="bell-n"></em></button>' : '') + '<button class="icon-btn" id="theme"></button></header><div class="subnav" id="subnav" role="tablist"></div><main id="main"></main></div>' +
       (allowed.indexOf('req') >= 0 ? '<div class="fabs" id="fabs"><button class="fab alt" id="fab-buy" aria-label="Request to buy" title="Request to buy">' + icon('buy', 'lg') + '<span>Request to buy</span></button><button class="fab" id="fab-req" aria-label="New stock request" title="New stock request">' + icon('plus', 'lg') + '<span>New request</span></button></div>' : '') + '</div>';
     main = $('#main');
     if ($('#fabs')) { var lastY = window.scrollY, away = false; window.addEventListener('scroll', function () { var y = window.scrollY, d = y - lastY; if (Math.abs(d) < 8) return; var want = d > 0 && y > 120; if (want !== away) { away = want; document.body.classList.toggle('fab-away', away); } lastY = y; }, { passive: true }); }
@@ -506,7 +509,7 @@
       b.onclick = function () {
         var pg = PAGES.filter(function (p) { return p.id === b.dataset.page; })[0];
         var ok = pg.tabs.filter(function (t) { return allowed.indexOf(t) >= 0; });
-        show(S.lastTab[pg.id] && ok.indexOf(S.lastTab[pg.id]) >= 0 ? S.lastTab[pg.id] : ok[0]);
+        show(pg.id !== 'home' && S.lastTab[pg.id] && ok.indexOf(S.lastTab[pg.id]) >= 0 ? S.lastTab[pg.id] : ok[0]);
       };
     });
     function warm() { loadCatalog(true).catch(function () { /* the view will report any real error */ }); }
@@ -635,7 +638,7 @@
     if (cached && cached.length) {
       setItems(cached);
       show(tab); afterCatalog(true);
-      loadCatalog(true).then(function () { if (['dash', 'buy', 'items'].indexOf(cur) >= 0) show(cur); }).catch(function () { /* offline: keep cached */ });
+      loadCatalog(true).then(function () { if (['home', 'dash', 'buy', 'items'].indexOf(cur) >= 0) show(cur); }).catch(function () { /* offline: keep cached */ });
     } else {
       show(tab);
     }
@@ -647,7 +650,7 @@
     table: '<div class="sk sk-filters"></div><div class="sk-rows">' + SK_ROWS(7) + '</div>',
     form: '<div class="sk sk-form"></div>'
   };
-  var SK_KIND = { dash: 'dash', req: 'form', buyreq: 'form', waste: 'form', swaste: 'form', receive: 'form', reports: 'form' };
+  var SK_KIND = { log: 'table', home: 'table', dash: 'dash', req: 'form', buyreq: 'form', waste: 'form', swaste: 'form', receive: 'form', reports: 'form' };
   function skeletonFor(tab) { return SKELETONS[SK_KIND[tab] || 'table']; }
   var dateFmt = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric' });
   function paintNav(tab) {
@@ -655,10 +658,12 @@
     root.querySelectorAll('nav.tabs button').forEach(function (b) { b.classList.toggle('on', !!pg && b.dataset.page === pg.id); });
     var tabs = pg ? pg.tabs.filter(function (t) { return S.allowed.indexOf(t) >= 0; }) : [];
     $('#subnav').innerHTML = tabs.length > 1 ? tabs.map(function (t) { return '<button role="tab" data-t="' + t + '" class="' + (t === tab ? 'on' : '') + '" aria-selected="' + (t === tab) + '">' + icon(TAB_ICON[t] || 'dash') + esc(TABS[t].label) + '</button>'; }).join('') : '';
-    $('#ptitle').textContent = pg ? pg.label : TABS[tab].label;
+    document.documentElement.classList.toggle('nw', tab === 'home' || tab === 'log'); // screens on the square design (DESIGN.md)
+    document.body.classList.toggle('is-home', tab === 'home');
+    $('#ptitle').textContent = tab === 'home' ? 'Hi, ' + (String(S.profile.name || '').split(' ')[0]) : tab === 'log' ? 'Log release' : pg ? pg.label : TABS[tab].label;
     $('#psub').textContent = tabs.length > 1 ? '' : dateFmt.format(new Date());
     document.title = TABS[tab].label + ' · ' + BRAND;
-    document.body.classList.toggle('fab-off', ['items', 'places', 'users'].indexOf(tab) >= 0); // config screens: the floating buttons would sit on top of their controls
+    document.body.classList.toggle('fab-off', ['home', 'log', 'items', 'places', 'users'].indexOf(tab) >= 0); // config screens: the floating buttons would sit on top of their controls
     if ($('#fabs')) { $('#fab-req').classList.toggle('cur', tab === 'req'); $('#fab-buy').classList.toggle('cur', tab === 'buyreq'); $('#fab-req').setAttribute('aria-current', tab === 'req' ? 'page' : 'false'); $('#fab-buy').setAttribute('aria-current', tab === 'buyreq' ? 'page' : 'false'); }
   }
   async function show(tab, params) {
@@ -775,7 +780,7 @@
       var mv = await q(sb.from('stock_movements').select('id,ts,type,signed_qty,reference,station,supplier,user_name,note').eq('item_id', id).order('ts', { ascending: false }).order('id', { ascending: false }).limit(25));
       if (drawerId !== id) return;
       $('#dtl', drawerEl).innerHTML = mv.length ? mv.map(function (m) {
-        var k = MOVE[m.type] || ['sliders', 'out', m.type], why = m.type === 'RELEASE' ? 'to ' + (m.station || '') : m.type === 'RECEIVE' ? (m.supplier ? 'from ' + m.supplier : '') : (m.note || '');
+        var k = MOVE[m.type] || ['sliders', 'out', m.type], why = m.type === 'RELEASE' ? (m.station ? 'to ' + m.station : m.note || '') : m.type === 'RECEIVE' ? (m.supplier ? 'from ' + m.supplier : '') : (m.note || '');
         return '<li><span class="dot ' + k[1] + '">' + icon(k[0], 'sm') + '</span><div class="tx"><b>' + k[2] + '</b> <span style="display:inline">' + esc(why) + '</span><span>' + esc(when(m.ts)) + ' · ' + esc(m.user_name || '') + (m.reference ? ' · ' + esc(m.reference) : '') + '</span></div><span class="q ' + (m.signed_qty > 0 ? 'pos' : 'neg') + '">' + (m.signed_qty > 0 ? '+' : '−') + fmt(Math.abs(m.signed_qty)) + '</span></li>';
       }).join('') : '<li><span class="muted">No movements yet.</span></li>';
     } catch (e) { var tl = $('#dtl', drawerEl); if (tl) tl.innerHTML = '<li><span class="muted">' + esc(e.message) + '</span></li>'; }
@@ -1005,7 +1010,7 @@
   window.RB = {
     S: S, sb: sb, OPS: OPS, TABS: TABS, views: {}, esc: esc, fmt: fmt, when: when, $: $, role: role, toast: toast, act: act, rpc: rpc, q: q,
     recalc: recalc, refreshAlerts: function () { paintBell(); }, opts: opts, pill: pill, icon: icon, ui: { popup: popup, confirm: confirmBox, ask: askText, copy: copyBox, empty: emptyState }, openItem: openItem, takeNav: takeNav, allowed: function () { return S.allowed; }, current: function () { return cur; }, TAB_ICON: TAB_ICON, markDirty: function () { S.catDirty = true; }, lineBuilder: lineBuilder, loadCatalog: loadCatalog, stations: stations, suppliers: suppliers, show: show,
-    requestSelect: requestSelect, supOptions: supOptions, UNITS: UNITS, prefill: null, openLines: openLines, unitFor: unitFor, suggested: suggested, current: function () { return cur; }
+    openDrawer: openDrawer, requestSelect: requestSelect, supOptions: supOptions, UNITS: UNITS, prefill: null, openLines: openLines, unitFor: unitFor, suggested: suggested, current: function () { return cur; }
   };
 
   /* ---------- start ---------- */

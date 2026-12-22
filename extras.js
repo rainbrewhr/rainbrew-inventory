@@ -319,7 +319,7 @@
   function byName(a, b) { return String(a.name).localeCompare(String(b.name)); }
   function sorter(key, sm) {
     var f = {
-      urgency: function (a, b) { return urg(a) - urg(b) || ratio(a) - ratio(b) || Number(a.current_stock) - Number(b.current_stock) || byName(a, b); },
+      urgency: function (a, b) { return urg(a) - urg(b) || (Number(a.current_stock) > 0) - (Number(b.current_stock) > 0) || ratio(a) - ratio(b) || Number(a.current_stock) - Number(b.current_stock) || byName(a, b); },
       low: function (a, b) { return Number(a.current_stock) - Number(b.current_stock) || byName(a, b); },
       high: function (a, b) { return Number(b.current_stock) - Number(a.current_stock) || byName(a, b); },
       name: byName,
@@ -751,15 +751,15 @@
       txn: async function (b) {
         var res = await Promise.all([
           q(sb.from('requests').select(REQSEL).gte('created_at', b[0]).lt('created_at', b[1]).order('created_at')),
-          q(sb.from('stock_movements').select('ts,type,signed_qty,reference,station,supplier,user_name,items(name,unit)').in('type', ['RECEIVE', 'RELEASE']).gte('ts', b[0]).lt('ts', b[1]).order('ts'))]);
+          q(sb.from('stock_movements').select('ts,type,signed_qty,reference,station,supplier,user_name,note,items(name,unit)').in('type', ['RECEIVE', 'RELEASE']).gte('ts', b[0]).lt('ts', b[1]).order('ts'))]);
         var reqs = res[0], mv = res[1], rcv = mv.filter(function (m) { return m.type === 'RECEIVE'; }), rel = mv.filter(function (m) { return m.type === 'RELEASE'; });
         var lines = [].concat.apply([], reqs.map(function (r) { return (r.request_items || []).map(function (l) { return [r.id, l.items && l.items.name, fmt(l.requested_qty) + ' ' + (l.unit || ''), fmt(l.fulfilled_qty) + ' ' + (l.unit || ''), fmt(l.remaining_qty) + ' ' + (l.unit || ''), l.status]; }); }));
         var rq = reqs.map(function (r) { return [r.id, when(r.created_at), r.type === 'Purchase' ? 'Buy request' : 'Stock request', r.requester_name, r.station, r.status, r.notes]; });
         var rv = rcv.map(function (m) { return [when(m.ts), m.reference, m.items && m.items.name, fmt(m.signed_qty) + ' ' + (m.items ? m.items.unit : ''), m.supplier, m.user_name]; });
-        var rl = rel.map(function (m) { return [when(m.ts), m.reference, m.items && m.items.name, fmt(-m.signed_qty) + ' ' + (m.items ? m.items.unit : ''), m.station, m.user_name]; });
+        var rl = rel.map(function (m) { return [when(m.ts), m.reference, m.items && m.items.name, fmt(-m.signed_qty) + ' ' + (m.items ? m.items.unit : ''), m.station || m.note, m.user_name]; });
         return { title: 'Daily Transaction Report', file: 'transactions', size: 'A4',
           html: '<h2>Requests</h2>' + table(['Request ID', 'Date / Time', 'Type', 'Requester', 'Station', 'Status', 'Notes'], rq) + '<h2>Request item details</h2>' + table(['Request', 'Item', 'Requested', 'Fulfilled', 'Remaining', 'Status'], lines) +
-            '<h2>Receiving transactions</h2>' + table(['When', 'Reference', 'Item', 'Qty', 'Supplier', 'By'], rv) + '<h2>Releases</h2>' + table(['When', 'Reference', 'Item', 'Qty', 'To station', 'By'], rl),
+            '<h2>Receiving transactions</h2>' + table(['When', 'Reference', 'Item', 'Qty', 'Supplier', 'By'], rv) + '<h2>Releases</h2>' + table(['When', 'Reference', 'Item', 'Qty', 'To', 'By'], rl),
           csv: [['Section', 'A', 'B', 'C', 'D', 'E', 'F', 'G']].concat(rq.map(function (r) { return ['Request'].concat(r); }), lines.map(function (r) { return ['Request item'].concat(r); }), rv.map(function (r) { return ['Receiving'].concat(r); }), rl.map(function (r) { return ['Release'].concat(r); })) };
       },
       count: async function (b) {
