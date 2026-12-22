@@ -49,6 +49,9 @@
     applyTheme(saved === 'dark' || saved === 'light' ? saved : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   })();
 
+  // iPhones zoom the page when a field with small text gets focus; this stops that and still allows pinch zoom there
+  if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { var vp = document.querySelector('meta[name=viewport]'); if (vp) vp.content += ', maximum-scale=1'; }
+
   /* ---------- icons (Lucide paths, inlined so there is nothing extra to load) ---------- */
   var ICONS = {
     home: '<path d="M3 10.5L12 3l9 7.5V21h-6v-7H9v7H3z"/>',
@@ -175,7 +178,7 @@
       return '<option value="' + esc(v) + '"' + (v === sel ? ' selected' : '') + '>' + esc(l) + '</option>';
     }).join('');
   }
-  var PILL_LABEL = { EMPTY: 'Not stocked' };
+  var PILL_LABEL = { EMPTY: 'Not stocked', CRITICAL: 'Critical', LOW: 'Low' };
   function pill(s) { return '<span class="pill ' + esc(s) + '">' + esc(PILL_LABEL[s] || s) + '</span>'; }
   function node(html) { var d = document.createElement('div'); d.innerHTML = html; return d; }
 
@@ -241,7 +244,7 @@
     function save() { if (o.key) S.drafts[o.key] = lines.map(function (l) { return { id: l.item.id, qty: l.qty, reason: l.reason || '' }; }); }
     if (o.key && S.drafts[o.key]) S.drafts[o.key].forEach(function (d) { var it = S.map.get(d.id); if (it) lines.push({ item: it, qty: d.qty, reason: d.reason }); });
     box.innerHTML = '<input class="lb-q" type="search" placeholder="Search item to add…" autocomplete="off"><div class="suggest hide"></div>' +
-      '<div class="tbl"><table><thead><tr><th>Item</th>' + (o.stock ? '<th class="num hm">In stock</th>' : '') + '<th class="num">Qty</th>' + (o.reason ? '<th>Reason</th>' : '') + '<th></th></tr></thead><tbody></tbody></table></div>' +
+      '<div class="tbl"><table' + (o.reason ? '' : ' class="one"') + '><thead><tr><th>Item</th>' + (o.stock ? '<th class="num hm">In stock</th>' : '') + '<th class="num">Qty</th>' + (o.reason ? '<th>Reason</th>' : '') + '<th></th></tr></thead><tbody></tbody></table></div>' +
       '<p class="muted lb-empty">No items yet. Search above to add.</p>';
     var qi = $('.lb-q', box), sg = $('.suggest', box), tb = $('tbody', box), empty = $('.lb-empty', box);
     function draw() {
@@ -478,15 +481,13 @@
     S.allowed = allowed; S.lastTab = S.lastTab || {};
     var pages = PAGES.filter(function (p) { return p.tabs.some(function (t) { return allowed.indexOf(t) >= 0; }); });
     root.innerHTML = '<div class="shell"><div class="scrim" id="scrim"></div>' +
-      '<aside class="side" id="side" aria-label="Navigation"><div class="brandrow">' + logo() + '<div class="brandtxt"><b>' + BRAND + '</b><span>' + esc(profile.role) + '</span></div><button class="icon-btn sclose" id="sclose" aria-label="Close menu">' + icon('x') + '</button></div>' +
+      '<aside class="side" id="side" aria-label="Navigation"><div class="brandrow">' + logo() + '<div class="brandtxt"><b>Rainbrew</b><span>' + esc(profile.role) + '</span></div><button class="icon-btn sclose" id="sclose" aria-label="Close menu">' + icon('x') + '</button></div>' +
       '<nav class="tabs" aria-label="Primary">' + pages.map(function (p) { return '<button data-page="' + p.id + '" title="' + esc(p.label + ' · ' + p.sub) + '">' + icon(p.icon) + '<span class="nl"><b>' + esc(p.label) + '</b><small>' + esc(p.sub) + '</small></span><em class="badge hide" data-badge="' + p.id + '"></em></button>'; }).join('') + '</nav>' +
       '<button class="collapse" id="collapse" type="button" aria-label="Collapse menu" aria-expanded="true" title="Collapse menu">' + icon('chevr') + '<span>Collapse</span></button>' +
       '<div class="userrow"><span class="avatar" aria-hidden="true">' + esc(initials(profile.name)) + '</span><div class="usertxt"><b>' + esc(profile.name) + '</b><span>' + esc(profile.role) + '</span></div><button class="icon-btn" id="so" aria-label="Sign out" title="Sign out">' + icon('logout') + '</button></div></aside>' +
       '<div class="col"><header class="cmd"><button class="icon-btn menu" id="menu" aria-label="Open menu">' + icon('menu') + '</button><img class="hlogo" src="logo.png" alt="" width="44" height="44"><div class="ptitle"><h1 id="ptitle"></h1><p id="psub"></p></div><div class="sp"></div><a class="icon-btn" href="guide.html" target="_blank" rel="noopener" aria-label="How to use this app" title="How to use this app">' + icon('info') + '</a>' + (ALERT_ROLES.indexOf(profile.role) >= 0 ? '<button class="icon-btn bell" id="bell" aria-label="Stock alerts" title="Stock alerts">' + icon('bell') + '<em class="bell-n hide" id="bell-n"></em></button>' : '') + '<button class="icon-btn" id="theme"></button></header><div class="subnav" id="subnav" role="tablist"></div><main id="main"></main></div>' +
-      (allowed.indexOf('req') >= 0 ? '<div class="fabs" id="fabs"><button class="fab alt" id="fab-buy" aria-label="Request to buy" title="Request to buy">' + icon('buy', 'lg') + '<span>Request to buy</span></button><button class="fab" id="fab-req" aria-label="New stock request" title="New stock request">' + icon('plus', 'lg') + '<span>New request</span></button></div>' : '') + '</div>';
+      '</div>';
     main = $('#main');
-    if ($('#fabs')) { var lastY = window.scrollY, away = false; window.addEventListener('scroll', function () { var y = window.scrollY, d = y - lastY; if (Math.abs(d) < 8) return; var want = d > 0 && y > 120; if (want !== away) { away = want; document.body.classList.toggle('fab-away', away); } lastY = y; }, { passive: true }); }
-    if ($('#fabs')) { document.body.classList.add('has-fab'); $('#fab-req').onclick = function () { show('req'); }; $('#fab-buy').onclick = function () { show('buyreq'); }; }
     paintThemeButton();
     if ($('#bell')) { $('#bell').onclick = openAlerts; paintBell(); startAlertWatch(); }
     function setMin(on, save) {
@@ -513,7 +514,7 @@
       };
     });
     function warm() { loadCatalog(true).catch(function () { /* the view will report any real error */ }); }
-    root.addEventListener('pointerdown', function (e) { if (e.target.closest('nav.tabs button,#subnav button,.fab')) warm(); }, { passive: true });
+    root.addEventListener('pointerdown', function (e) { if (e.target.closest('nav.tabs button,#subnav button')) warm(); }, { passive: true });
     $('#subnav').addEventListener('click', function (e) { var b = e.target.closest('button[data-t]'); if (b) show(b.dataset.t); });
     // Phones: turn every table into a stack of labelled cards; keeps working when a view redraws its rows.
     var pending = false;
@@ -658,13 +659,12 @@
     root.querySelectorAll('nav.tabs button').forEach(function (b) { b.classList.toggle('on', !!pg && b.dataset.page === pg.id); });
     var tabs = pg ? pg.tabs.filter(function (t) { return S.allowed.indexOf(t) >= 0; }) : [];
     $('#subnav').innerHTML = tabs.length > 1 ? tabs.map(function (t) { return '<button role="tab" data-t="' + t + '" class="' + (t === tab ? 'on' : '') + '" aria-selected="' + (t === tab) + '">' + icon(TAB_ICON[t] || 'dash') + esc(TABS[t].label) + '</button>'; }).join('') : '';
-    document.documentElement.classList.toggle('nw', tab === 'home' || tab === 'log'); // screens on the square design (DESIGN.md)
+    main.dataset.tab = tab;
     document.body.classList.toggle('is-home', tab === 'home');
+    var on = $('#subnav .on'); if (on) $('#subnav').scrollLeft = on.offsetLeft - 60; // keep the current tab in view on phones
     $('#ptitle').textContent = tab === 'home' ? 'Hi, ' + (String(S.profile.name || '').split(' ')[0]) : tab === 'log' ? 'Log release' : pg ? pg.label : TABS[tab].label;
-    $('#psub').textContent = tabs.length > 1 ? '' : dateFmt.format(new Date());
+    $('#psub').textContent = tab !== 'home' ? '' : dateFmt.format(new Date());
     document.title = TABS[tab].label + ' · ' + BRAND;
-    document.body.classList.toggle('fab-off', ['home', 'log', 'items', 'places', 'users'].indexOf(tab) >= 0); // config screens: the floating buttons would sit on top of their controls
-    if ($('#fabs')) { $('#fab-req').classList.toggle('cur', tab === 'req'); $('#fab-buy').classList.toggle('cur', tab === 'buyreq'); $('#fab-req').setAttribute('aria-current', tab === 'req' ? 'page' : 'false'); $('#fab-buy').setAttribute('aria-current', tab === 'buyreq' ? 'page' : 'false'); }
   }
   async function show(tab, params) {
     var changed = tab !== cur;
@@ -935,7 +935,7 @@
 
   async function vPlaces(box) {
     var rows = await q(sb.from('locations').select('id,name,type,active').order('type').order('name'));
-    box.innerHTML = '<div class="card"><h2>Add a place</h2><div class="row"><input id="pn" class="grow" placeholder="Name, e.g. BAR STATION"><select id="pt" style="max-width:160px">' + opts(['Station', 'Stock Room'], 'Station') + '</select><button class="btn" id="padd">Add</button></div><p class="muted">Stations receive stock from requests. Stock rooms are where stock is kept.</p></div>' +
+    box.innerHTML = '<div class="card"><h2>Add a place</h2><div class="row"><input id="pn" class="grow" placeholder="Name, e.g. BAR STATION"><select id="pt" style="max-width:120px">' + opts(['Station', 'Stock Room'], 'Station') + '</select><button class="btn" id="padd">Add</button></div><p class="muted">Stations receive stock from requests. Stock rooms are where stock is kept.</p></div>' +
       '<div class="card tbl"><table><thead><tr><th>Place</th><th>Type</th><th>Active</th></tr></thead><tbody id="pl">' +
       rows.map(function (r) { return '<tr data-id="' + r.id + '"><td><input data-f="name" value="' + esc(r.name) + '"></td><td>' + esc(r.type) + '</td><td><input type="checkbox" data-f="active"' + (r.active ? ' checked' : '') + '></td></tr>'; }).join('') + '</tbody></table></div>';
     $('#pl', box).addEventListener('change', function (e) {
@@ -955,7 +955,7 @@
   async function vUsers(box) {
     var res = await Promise.all([q(sb.from('profiles').select('*').order('approved').order('name')), stations()]);
     var users = res[0], sts = res[1];
-    box.innerHTML = '<div class="card"><h2>People</h2><p class="muted">New accounts wait here. Pick a role, tick Approved, then Save.</p></div><div class="card tbl"><table><thead><tr><th>Person</th><th>Role</th><th>Station</th><th>Approved</th><th>Active</th><th></th></tr></thead><tbody>' +
+    box.innerHTML = '<div class="card"><h2>People</h2><p class="muted">New accounts wait here. Pick a role, tick Approved, then Save.</p></div><div class="card tbl"><table class="ppl"><thead><tr><th>Person</th><th>Role</th><th>Station</th><th>Approved</th><th>Active</th><th></th></tr></thead><tbody>' +
       users.map(function (u) {
         return '<tr data-id="' + u.id + '"><td>' + esc(u.name) + '<div class="muted">' + esc(u.email || '') + (u.approved ? '' : ' · wants ' + esc(u.requested_role || u.requested_app || '?')) + '</div></td>' +
           '<td><select data-f="role">' + opts(ROLES, u.role) + '</select></td><td><select data-f="station">' + opts(sts, u.station || '', '—') + '</select></td>' +

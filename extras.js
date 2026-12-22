@@ -118,20 +118,30 @@
   function printSlips(list, title) { if (!list.length) return toast('Nothing to print', true); printHtml(title || 'Request slips', list.map(slip).join(''), 'A6'); }
 
   /* ---------- filter bars ---------- */
+  function ftogText(st, keys) { var n = keys.filter(function (k) { return st[k]; }).length; return 'Filter' + (n ? ' (' + n + ')' : ''); }
   function fbar(defs, st) {
-    return '<div class="card fcard"><div class="filters">' + defs.map(function (d) {
+    var more = defs[0].t === 's' && defs.length > 2;
+    return '<div class="card fcard"><div class="filters">' + defs.map(function (d, n) {
+      return (n === 1 && more ? '<button type="button" class="btn alt sm ftog" aria-expanded="false">' + ftogText(st, defs.slice(1).map(function (x) { return x.k; })) + '</button>' : '') + field(d);
+    }).join('') + '</div></div>';
+    function field(d) {
       if (d.t === 's') return '<div class="wide" style="position:relative"><input data-k="' + d.k + '" type="search" placeholder="' + esc(d.ph) + '" value="' + esc(st[d.k] || '') + '" aria-label="' + esc(d.ph) + '"></div>';
       if (d.t === 'd') return '<label style="margin:0">' + esc(d.ph) + '<input type="date" data-k="' + d.k + '" value="' + esc(st[d.k] || '') + '"></label>';
       return '<select data-k="' + d.k + '" aria-label="' + esc(d.ph) + '">' + opts(d.o, st[d.k] || '', d.ph) + '</select>';
-    }).join('') + '</div></div>';
+    }
   }
   function wire(box, st, cb) {
+    box.querySelectorAll('.ftog').forEach(function (b) {
+      var fs = b.parentNode, keys = [].map.call(fs.querySelectorAll('[data-k]'), function (x) { return x.dataset.k; }).slice(1);
+      b.onclick = function () { b.setAttribute('aria-expanded', String(fs.classList.toggle('open'))); };
+      fs.addEventListener('change', function () { setTimeout(function () { b.textContent = ftogText(st, keys); }, 0); });
+    });
     box.querySelectorAll('[data-k]').forEach(function (el) {
       el.addEventListener(el.type === 'search' ? 'input' : 'change', function () { st[el.dataset.k] = el.value; cb(); });
     });
   }
   /* ---------- sections: Commissary / Frozen & packed / Main store (one choice, remembered across screens) ---------- */
-  var SECTIONS = [['', 'All', null], ['Main store', 'Main store', 'var(--sec-main)'], ['Commissary', 'Commissary', 'var(--sec-com)'], ['Frozen & packed', 'Frozen & packed', 'var(--sec-fro)']];
+  var SECTIONS = [['', 'All sections', null], ['Main store', 'Main store', 'var(--sec-main)'], ['Commissary', 'Commissary', 'var(--sec-com)'], ['Frozen & packed', 'Frozen & packed', 'var(--sec-fro)']];
   try { S.section = localStorage.getItem('rb_sec') || ''; } catch (e) { S.section = ''; }
   function secOf(i) { return i.section || 'Main store'; }
   function inSec(i) { return !S.section || secOf(i) === S.section; }
@@ -164,7 +174,7 @@
   /* ---------- admin: cancel or delete a request (shared by History, Release and Buy list) ---------- */
   function adminBtns(id, status) {
     if (R.role() !== 'Admin') return '';
-    return (['Pending', 'Partial'].indexOf(status) >= 0 ? '<button class="btn alt sm" data-cancel="' + esc(id) + '">Cancel request</button>' : '') + '<button class="btn alt sm" data-del="' + esc(id) + '">Delete</button>';
+    return (['Pending', 'Partial'].indexOf(status) >= 0 ? '<button class="tlink" data-cancel="' + esc(id) + '">Cancel request</button>' : '') + '<button class="tlink" data-del="' + esc(id) + '">Delete</button>';
   }
   function lineBtns(l, reqStatus) {
     if (R.role() !== 'Admin' || ['Pending', 'Partial'].indexOf(reqStatus) < 0 || ['Pending', 'Partial'].indexOf(l.status) < 0) return '';
@@ -213,12 +223,11 @@
     var all = S.items.filter(function (i) { return i.active && inSec(i); });
     var tally = { '': all.length, CRITICAL: 0, LOW: 0, OK: 0, EMPTY: 0 };
     all.forEach(function (i) { tally[bucket(i)] += 1; });
-    var CH = [['', 'All', null], ['CRITICAL', 'Critical / out', 'var(--crit)'], ['LOW', 'Low', 'var(--warn)'], ['OK', 'In stock', 'var(--ok)'], ['EMPTY', 'Not stocked', 'var(--line2)']];
-    box.innerHTML = '<div class="card-head"><h2 style="font:600 19px var(--display)">Stock levels</h2><span class="sp"></span><button class="btn alt sm" id="sp">' + R.icon('print') + 'Print</button><button class="btn alt sm" id="sc">' + R.icon('receive') + 'CSV</button></div>' +
-      secBar() + '<div class="chips" id="chips"></div>' +
+    var CH = [['', 'Any status', null], ['CRITICAL', 'Critical / out', 'var(--crit)'], ['LOW', 'Low', 'var(--warn)'], ['OK', 'In stock', 'var(--ok)'], ['EMPTY', 'Not stocked', 'var(--line2)']];
+    box.innerHTML = secBar() + '<div class="chips" id="chips"></div>' +
       fbar([{ t: 's', k: 'q', ph: 'Search by item name…' }, { t: 'c', k: 'cat', ph: 'All categories', o: cats() }, { t: 'c', k: 'loc', ph: 'All stock rooms', o: flat('stocked_at') }, { t: 'c', k: 'stn', ph: 'All stations', o: flat('used_by') },
         { t: 'c', k: 'sup', ph: 'All suppliers', o: sups.map(function (s) { return { value: s.id, label: s.name }; }) }, { t: 'c', k: 'sort', ph: 'Sort: urgent first', o: SORT_OPTS }], st) +
-      '<div class="card tbl" style="padding:6px 8px"><table><thead><tr><th>Item</th><th class="hm">Location</th><th class="num">Stock</th><th class="num hm">Reorder</th><th>Status</th><th></th></tr></thead><tbody id="sb"></tbody></table></div><p class="muted" id="sn" style="text-align:center"></p>';
+      '<div class="card tbl"><table class="one"><thead><tr><th>Item</th><th class="hm">Location</th><th class="num">Stock</th><th class="num hm">Reorder</th><th>Status</th><th></th></tr></thead><tbody id="sb"></tbody></table></div><div class="row"><p class="muted grow" id="sn" style="margin:0"></p><button class="tlink" id="sp">Print</button><button class="tlink" id="sc">Download CSV</button></div>';
     var list = [];
     function chips() {
       $('#chips', box).innerHTML = CH.map(function (c) { return '<button class="chip' + ((st.status || '') === c[0] ? ' on' : '') + '" data-ch="' + c[0] + '">' + (c[2] ? '<i style="background:' + c[2] + '"></i>' : '') + c[1] + ' <b>' + tally[c[0]] + '</b></button>'; }).join('');
@@ -227,7 +236,7 @@
       list = S.items.filter(function (i) { return i.active && hit(i, st); }).sort(sorter(st.sort || 'urgency', sm));
       $('#sb', box).innerHTML = list.map(function (i) {
         var tone = i.status === 'CRITICAL' ? 'crit' : i.status === 'LOW' ? 'warn' : 'ok';
-        return '<tr class="click" data-id="' + i.id + '"><td><div class="cell-name"><span class="ico ' + tone + '">' + R.icon('stock') + '</span><span><b>' + esc(i.name) + '</b><span>' + esc(i.category || '') + '</span></span></div></td><td class="hm">' + esc((i.stocked_at || []).join(' / ')) + '</td><td class="num">' + fmt(i.current_stock) + ' <span class="muted">' + esc(i.unit || '') + '</span></td><td class="num hm">' + fmt(i.reorder_point) + '</td><td>' + pill(i.status) + '</td><td style="width:28px;color:var(--line2)">' + R.icon('chevr', 'sm') + '</td></tr>';
+        return '<tr class="click" data-id="' + i.id + '"><td><div class="cell-name"><span class="ico ' + tone + '">' + R.icon('stock') + '</span><span><b>' + esc(i.name) + '</b><span>' + esc(i.category || '') + '</span></span></div></td><td class="hm">' + esc((i.stocked_at || []).join(' / ')) + '</td><td class="num">' + fmt(i.current_stock) + ' <span class="muted">' + esc(i.unit || '') + '</span></td><td class="num hm">' + fmt(i.reorder_point) + '</td><td>' + pill(i.status) + '</td><td class="chv" style="width:20px;color:var(--line2)">' + R.icon('chevr', 'sm') + '</td></tr>';
       }).join('') || '<tr><td colspan="6">' + R.ui.empty('search', 'No items match', 'Try a different search or clear a filter.') + '</td></tr>';
       $('#sn', box).textContent = list.length + ' of ' + all.length + ' items shown';
       chips();
@@ -246,7 +255,7 @@
     await R.loadCatalog(true);
     var sts = await R.stations(), st = F.release;
     var reqs = await q(R.requestSelect('Transfer'));
-    box.innerHTML = '<div class="card"><div class="row"><h2 class="grow">Release</h2><button class="btn alt sm" id="pa">Print…</button></div><p class="muted">' + reqs.length + ' open station request(s)</p></div>' +
+    box.innerHTML = '<div class="row" style="margin:0 0 8px"><span class="grow">' + reqs.length + ' open station request(s)</span><button class="tlink" id="pa">Print…</button></div>' +
       fbar([{ t: 's', k: 'q', ph: 'Search ID or requester…' }, { t: 'c', k: 'stn', ph: 'All stations', o: sts }, { t: 'c', k: 'status', ph: 'Pending + Partial', o: ['Pending', 'Partial'] }], st) + '<div id="rl"></div>';
     function visible() {
       var t = (st.q || '').toLowerCase();
@@ -259,13 +268,13 @@
       vis.forEach(function (r) {
         var c = document.createElement('div'); c.className = 'card';
         var lines = R.openLines(r);
-        c.innerHTML = '<div class="row"><h2 class="grow">' + esc(r.id) + ' → ' + esc(r.station || '') + '</h2>' + pill(r.status) + '<button class="btn alt sm" data-p4>Print A4</button><button class="btn alt sm" data-pr>A6</button></div>' +
+        c.innerHTML = '<div class="row"><h2 class="grow">' + esc(r.id) + ' → ' + esc(r.station || '') + '</h2>' + pill(r.status) + '</div>' +
           '<p class="muted">' + esc(r.requester_name || '') + ' · ' + esc(when(r.created_at)) + (r.notes ? ' · ' + esc(r.notes) : '') + '</p>' +
-          '<div class="tbl"><table><thead><tr><th>Item</th><th class="num">Asked</th><th class="num">In stock</th><th class="num">Release</th>' + (R.role() === 'Admin' ? '<th></th>' : '') + '</tr></thead><tbody>' +
+          '<div class="tbl"><table class="rel"><thead><tr><th>Item</th><th class="num">Asked</th><th class="num">In stock</th><th class="num">Release</th>' + (R.role() === 'Admin' ? '<th></th>' : '') + '</tr></thead><tbody>' +
           lines.map(function (l) {
             var it = S.map.get(l.item_id), s = it ? Number(it.current_stock) : 0, def = Math.max(0, Math.min(Number(l.remaining_qty), s));
             return '<tr data-line="' + l.id + '"><td>' + esc(l.items.name) + '<div class="muted">' + esc(l.unit || '') + (it && it.stocked_at && it.stocked_at.length ? ' · ' + esc(it.stocked_at.join(' / ')) : '') + '</div></td><td class="num">' + fmt(l.remaining_qty) + '</td><td class="num">' + fmt(s) + '</td><td class="num"><input type="number" min="0" step="any" inputmode="decimal" value="' + def + '" style="width:92px"></td>' + (R.role() === 'Admin' ? '<td>' + lineBtns(l, r.status) + '</td>' : '') + '</tr>';
-          }).join('') + '</tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" data-go>Release</button><button class="btn alt" data-no>Reject</button>' + adminBtns(r.id, r.status) + '</div>';
+          }).join('') + '</tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" data-go>Release</button><button class="btn alt" data-no>Reject</button></div><div class="row links"><button class="tlink" data-p4>Print A4</button><button class="tlink" data-pr>Print A6</button>' + adminBtns(r.id, r.status) + '</div>';
         $('[data-pr]', c).onclick = function () { printSlips([r], r.id); };
         $('[data-p4]', c).onclick = function () { printSheets([r], r.id); };
         $('[data-go]', c).onclick = function (e) {
@@ -363,8 +372,7 @@
     st.view = 'pick'; // always open on the full product list; "To buy" is one tap away
     st.pst = st.pst || ''; st.sort = st.sort || '';
 
-    box.innerHTML = '<div class="card"><div class="row"><h2 class="grow">Buy list</h2><span id="bact" class="row"></span></div>' +
-      '<div class="seg" id="bseg"><button data-v="pick">All products</button><button data-v="list">To buy <b id="bnum"></b></button></div><p class="muted" id="bn" style="margin:10px 0 0"></p></div><div id="bbody"></div>';
+    box.innerHTML = '<div><span id="bact" class="row"></span><div class="seg" id="bseg"><button data-v="pick">All products</button><button data-v="list">To buy <b id="bnum"></b></button></div><p class="muted" id="bn" style="margin:10px 0 0"></p></div><div id="bbody"></div>';
     var body = $('#bbody', box);
     function head() {
       $('#bnum', box).textContent = nsel();
@@ -376,11 +384,11 @@
     function pick() {
       var tally = { '': all.length, CRITICAL: 0, LOW: 0, OK: 0, EMPTY: 0, ASKED: 0 };
       all.forEach(function (i) { tally[bucket(i)] += 1; if (asked[i.id]) tally.ASKED += 1; });
-      var CH = [['', 'All', null], ['CRITICAL', 'Critical / out', 'var(--crit)'], ['LOW', 'Low', 'var(--warn)'], ['OK', 'In stock', 'var(--ok)'], ['EMPTY', 'Not stocked', 'var(--line2)'], ['ASKED', 'Asked by staff', 'var(--accent)']];
+      var CH = [['', 'Any status', null], ['CRITICAL', 'Critical / out', 'var(--crit)'], ['LOW', 'Low', 'var(--warn)'], ['OK', 'In stock', 'var(--ok)'], ['EMPTY', 'Not stocked', 'var(--line2)'], ['ASKED', 'Asked by staff', 'var(--accent)']];
       body.innerHTML = secBar() + '<div class="chips" id="bch"></div>' +
         fbar([{ t: 's', k: 'q', ph: 'Search item…' }, { t: 'c', k: 'cat', ph: 'All categories', o: cats() }, { t: 'c', k: 'loc', ph: 'All stock rooms', o: flat('stocked_at') }, { t: 'c', k: 'sup', ph: 'All suppliers', o: sups.map(function (s) { return { value: s.id, label: s.name }; }) }, { t: 'c', k: 'sort', ph: 'Sort: urgent first', o: SORT_OPTS }], st) +
-        '<div class="card" style="padding:12px 16px"><div class="row" style="gap:8px"><button class="btn alt sm" id="bsl"></button><button class="btn alt sm" id="bss">Select all shown</button><button class="btn alt sm" id="bsc">Clear selection</button><span class="sp" style="flex:1"></span><button class="btn sm" id="bgo"></button></div></div>' +
-        '<div class="card tbl" style="padding:6px 8px"><table class="fx"><colgroup>' + PICK_W.map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup><thead><tr><th>Item</th><th class="num">In stock</th><th class="num">Reorder at</th><th>Status</th><th>Supplier</th><th class="num">Order qty</th></tr></thead><tbody id="bp2"></tbody></table></div><p class="muted" id="bpn" style="text-align:center"></p>';
+        '<div class="selbar"><button class="tlink" id="bsl"></button><button class="tlink" id="bss">Select all shown</button><button class="tlink" id="bsc">Clear</button></div>' +
+        '<div class="card tbl"><table class="fx"><colgroup>' + PICK_W.map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup><thead><tr><th>Item</th><th class="num">In stock</th><th class="num">Reorder at</th><th>Status</th><th>Supplier</th><th class="num">Order qty</th></tr></thead><tbody id="bp2"></tbody></table></div><div class="nfoot"><p class="muted" id="bpn"></p><button class="btn" id="bgo"></button></div>';
       var shown = [];
       function chips() { $('#bch', box).innerHTML = CH.map(function (c) { return '<button class="chip' + (st.pst === c[0] ? ' on' : '') + '" data-ch="' + c[0] + '">' + (c[2] ? '<i style="background:' + c[2] + '"></i>' : '') + c[1] + ' <b>' + tally[c[0]] + '</b></button>'; }).join(''); }
       function row(i) {
@@ -388,7 +396,7 @@
         return '<tr class="click' + (on ? ' sel' : '') + '" data-pick="' + i.id + '"><td><label class="pickc"><input type="checkbox"' + (on ? ' checked' : '') + ' aria-label="Select ' + esc(i.name) + '"><span class="cell-name"><span><b>' + esc(i.name) + '</b><span>' + esc(i.category || '') + '</span>' +
           (a ? '<span class="askb">' + a.reqs.map(function (x) { return esc(x.id) + ' · ' + esc(x.who) + ' · ' + fmt(x.qty); }).join('<br>') + '</span>' : '') + '</span></span></label></td>' +
           '<td class="num">' + fmt(i.current_stock) + ' <span class="muted">' + esc(i.unit || '') + '</span></td><td class="num">' + (i.reorder_point != null ? fmt(i.reorder_point) : '—') + '</td><td>' + pill(i.status) + '</td><td>' + esc(sm[i.supplier_id] || '—') + '</td>' +
-          '<td class="num">' + (on ? '<input type="number" min="0" step="any" inputmode="decimal" data-qty="' + i.id + '" value="' + esc(st.sel[i.id]) + '" aria-label="Order qty">' : '<span class="muted">—</span>') + '</td></tr>';
+          '<td class="num' + (on ? '' : ' off') + '">' + (on ? '<input type="number" min="0" step="any" inputmode="decimal" data-qty="' + i.id + '" value="' + esc(st.sel[i.id]) + '" aria-label="Order qty">' : '<span class="muted">—</span>') + '</td></tr>';
       }
       function draw() {
         shown = all.filter(function (i) {
@@ -531,7 +539,7 @@
       $('#bc', box).onclick = function () { csv('buy-list-' + today() + '.csv', [['Supplier', 'Item', 'In stock', 'Order qty', 'Unit', 'Alternative supplier', 'Actual bought qty']].concat(es.map(function (e) { return [sm[e.item.supplier_id] || '', e.item.name, fmt(e.item.current_stock), fmt(e.qty), R.unitFor(e.item), alt(e.item), boughtOf(e)]; }))); };
       head();
     }
-    function render() { $('#bact', box).innerHTML = ''; if (st.view === 'list') list(); else { $('#bn', box).textContent = 'Tick the products you need to buy yourself. Staff buy requests are already on the To buy list, each under its own request number.'; pick(); } head(); }
+    function render() { $('#bact', box).innerHTML = ''; if (st.view === 'list') list(); else { $('#bn', box).textContent = 'Tick what you need to buy. Staff requests are already under To buy.'; pick(); } $('#bn', box).classList.toggle('pickhint', st.view !== 'list'); head(); }
     render();
   };
 
@@ -633,9 +641,9 @@
   V.count = async function (box) {
     await R.loadCatalog(true);
     var sts = await R.stations(), st = F.count;
-    box.innerHTML = '<div class="card"><h2>Stock count</h2><label>Where are you counting?</label><select id="cw">' + opts([{ value: '', label: 'Stock room (adjusts stock)' }].concat(sts.map(function (s) { return { value: s, label: s + ' (log only)' }; })), st.where || '') + '</select>' +
+    box.innerHTML = '<div class="card"><label style="margin-top:0">Where are you counting?</label><select id="cw">' + opts([{ value: '', label: 'Stock room (adjusts stock)' }].concat(sts.map(function (s) { return { value: s, label: s + ' (log only)' }; })), st.where || '') + '</select>' +
       '<p class="muted" id="ch"></p></div>' + secBar() + fbar([{ t: 's', k: 'q', ph: 'Filter items…' }, { t: 'c', k: 'cat', ph: 'All categories', o: cats() }, { t: 'c', k: 'loc', ph: 'All stock rooms', o: flat('stocked_at') }], st) +
-      '<div class="card tbl"><table><thead><tr><th>Item</th><th class="num" id="sh">System</th><th class="num">Counted</th></tr></thead><tbody id="ct"></tbody></table></div><p class="muted" id="cn"></p><button class="btn" id="cgo">Post count</button>';
+      '<div class="card tbl"><table class="one cnt"><thead><tr><th>Item</th><th class="num" id="sh">System</th><th class="num">Counted</th></tr></thead><tbody id="ct"></tbody></table></div><div class="nfoot"><p class="muted" id="cn"></p><button class="btn" id="cgo">Post count</button></div>';
     var items = S.items.filter(function (i) { return i.active && inSec(i); });
     function station() { return $('#cw', box).value; }
     st.counts = st.counts || {};
@@ -677,11 +685,10 @@
   /* ---------- History (filters, A6 print, csv) ---------- */
   V.history = async function (box, mine) {
     var sts = await R.stations(), st = F.hist, canMov = isOps();
-    box.innerHTML = '<div class="card"><div class="row"><h2 class="grow">' + (mine ? 'My requests' : 'History') + '</h2><button class="btn alt sm" id="hp">Print slips (A6)</button><button class="btn alt sm" id="hc">CSV</button></div></div>' +
-(mine ? '<details class="card fdet"><summary><b>Filter my requests</b></summary>' : '') +       fbar([{ t: 's', k: 'q', ph: 'ID, e.g. REQ-1104-1' }].concat(mine || !canMov ? [] : [{ t: 's', k: 'item', ph: 'Item name (movements)' }]).concat([
+    box.innerHTML = '' + fbar([{ t: 's', k: 'q', ph: 'ID, e.g. REQ-1104-1' }].concat(mine || !canMov ? [] : [{ t: 's', k: 'item', ph: 'Item name (movements)' }]).concat([
         { t: 'c', k: 'type', ph: 'Any type', o: [{ value: 'Transfer', label: 'Station request' }, { value: 'Purchase', label: 'Buy request' }] },
         { t: 'c', k: 'status', ph: 'Any status', o: ['Pending', 'Partial', 'Released', 'Received', 'Rejected', 'Cancelled'] }, { t: 'c', k: 'stn', ph: 'Any station', o: sts },
-        { t: 'd', k: 'from', ph: 'From' }, { t: 'd', k: 'to', ph: 'To' }]), st) + (mine ? '</details>' : '') + '<div id="hr"></div>';
+        { t: 'd', k: 'from', ph: 'From' }, { t: 'd', k: 'to', ph: 'To' }]), st) + '<div id="hr"></div><div class="row"><button class="tlink" id="hp">Print slips (A6)</button><button class="tlink" id="hc">Download CSV</button></div>';
     var out = $('#hr', box), last = { reqs: [], mv: [] }, timer;
     async function run() {
       out.innerHTML = '<div class="skeleton"></div>';
@@ -707,10 +714,10 @@
       if (r[0].error) { out.innerHTML = '<div class="card">' + esc(r[0].error.message) + '</div>'; return; }
       last.reqs = r[0].data || []; last.mv = (r[1] && r[1].data) || [];
       out.innerHTML = last.reqs.map(function (x) {
-        return '<div class="card"><div class="row"><h2 class="grow">' + esc(x.id) + (x.station ? ' · ' + esc(x.station) : '') + '</h2>' + pill(x.status) + '<button class="btn alt sm" data-p4="' + esc(x.id) + '">Print A4</button><button class="btn alt sm" data-pr="' + esc(x.id) + '">A6</button>' + adminBtns(x.id, x.status) + '</div>' +
-          '<p class="muted">' + esc(x.requester_name || '') + ' · ' + esc(when(x.created_at)) + (x.notes ? ' · ' + esc(x.notes) : '') + '</p><div class="tbl"><table><tbody>' +
-          (x.request_items || []).map(function (l) { return '<tr><td>' + esc(l.items ? l.items.name : '') + '</td><td class="num">' + fmt(l.fulfilled_qty) + ' / ' + fmt(l.requested_qty) + ' ' + esc(l.unit || '') + '</td><td>' + pill(l.status) + '</td>' + (R.role() === 'Admin' ? '<td>' + lineBtns(l, x.status) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div></div>';
-      }).join('') || '<div class="card">' + R.ui.empty(mine ? 'req' : 'search', mine ? 'No requests yet' : 'No requests found', mine ? 'Tap the + button to send your first request.' : 'Try a different ID, status or date range.') + '</div>';
+        return '<div class="card"><div class="row"><h2 class="grow">' + esc(x.id) + (x.station ? ' · ' + esc(x.station) : '') + '</h2>' + pill(x.status) + '</div>' +
+          '<p class="muted">' + esc(x.requester_name || '') + ' · ' + esc(when(x.created_at)) + (x.notes ? ' · ' + esc(x.notes) : '') + '</p><div class="tbl"><table class="one"><tbody>' +
+          (x.request_items || []).map(function (l) { return '<tr><td>' + esc(l.items ? l.items.name : '') + '</td><td class="num">' + fmt(l.fulfilled_qty) + ' / ' + fmt(l.requested_qty) + ' ' + esc(l.unit || '') + '</td><td>' + pill(l.status) + '</td>' + (R.role() === 'Admin' ? '<td>' + lineBtns(l, x.status) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div><div class="row links"><button class="tlink" data-p4="' + esc(x.id) + '">Print A4</button><button class="tlink" data-pr="' + esc(x.id) + '">Print A6</button>' + adminBtns(x.id, x.status) + '</div></div>';
+      }).join('') || '<div class="card">' + R.ui.empty(mine ? 'req' : 'search', mine ? 'No requests yet' : 'No requests found', mine ? 'Open New request to send your first one.' : 'Try a different ID, status or date range.') + '</div>';
       if (last.mv.length) {
         out.insertAdjacentHTML('beforeend', '<div class="card"><h2>Stock movements (' + last.mv.length + ')</h2><div class="tbl"><table><tbody>' + last.mv.map(function (m) {
           return '<tr><td class="muted">' + esc(when(m.ts)) + '</td><td>' + esc(m.type) + '</td><td>' + esc(m.items ? m.items.name : '') + '</td><td class="num">' + (m.signed_qty > 0 ? '+' : '') + fmt(m.signed_qty) + '</td><td class="muted hm">' + esc(m.reference || '') + '</td></tr>';
@@ -830,7 +837,7 @@
     var pend = people.filter(function (p) { return !p.approved; }).length, nost = people.filter(function (p) { return p.active && p.approved && (p.role === 'Station Staff' || p.role === 'Requester') && !p.station; }).map(function (p) { return p.name; });
     var NEED = { nosup: function (i) { return !i.supplier_id; }, noreorder: function (i) { return i.reorder_point == null; }, nocrit: function (i) { return i.critical_level == null; }, nopar: function (i) { return i.par_target == null; }, noloc: function (i) { return !(i.stocked_at || []).length; }, neg: function (i) { return Number(i.current_stock) < 0; }, inactive: function (i) { return !i.active; } };
     var COLS = [
-      { f: 'name', h: 'Item', w: 240, k: 'txt' }, { f: 'current_stock', h: 'In stock', w: 84, k: 'ro', num: 1 }, { f: 'category', h: 'Category', w: 160, k: 'txt' }, { f: 'section', h: 'Section', w: 160, k: 'sec' }, { f: 'unit', h: 'Unit', w: 90, k: 'unit' },
+      { f: 'name', h: 'Item', w: 240, k: 'txt' }, { f: 'current_stock', h: 'In stock', w: 100, k: 'ro', num: 1 }, { f: 'category', h: 'Category', w: 160, k: 'txt' }, { f: 'section', h: 'Section', w: 160, k: 'sec' }, { f: 'unit', h: 'Unit', w: 90, k: 'unit' },
       { f: 'supplier_id', h: 'Supplier', w: 180, k: 'sup' }, { f: 'purchase_unit', h: 'Buy unit', w: 100, k: 'txt' }, { f: 'order_multiple', h: 'Order in', w: 90, k: 'num', num: 1 }, { f: 'lead_time_days', h: 'Lead days', w: 90, k: 'num', num: 1 },
       { f: 'reorder_point', h: 'Reorder at', w: 100, k: 'num', num: 1 }, { f: 'critical_level', h: 'Critical at', w: 100, k: 'num', num: 1 }, { f: 'par_target', h: 'PAR', w: 90, k: 'num', num: 1 },
       { f: 'alt_supplier_1_id', h: 'Alt supplier 1', w: 170, k: 'sup' }, { f: 'alt_supplier_2_id', h: 'Alt supplier 2', w: 170, k: 'sup' }, { f: 'stocked_at', h: 'Stock room', w: 170, k: 'arr' }, { f: 'used_by', h: 'Used by', w: 190, k: 'arr' },
@@ -847,13 +854,15 @@
       '<div style="margin-top:10px"><button class="btn" id="aadd">Add item</button></div><datalist id="cl">' + cats().map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist><datalist id="ll">' + locs.filter(function (l) { return l.type === 'Stock Room'; }).map(function (l) { return '<option value="' + esc(l.name) + '">'; }).join('') + '</datalist><datalist id="sl">' + locs.filter(function (l) { return l.type === 'Station'; }).map(function (l) { return '<option value="' + esc(l.name) + '">'; }).join('') + '</datalist></details>' +
       '<details class="card"><summary><b>Suppliers (' + sups.length + ')</b></summary><div class="row" style="margin:8px 0"><input id="sn" class="grow" placeholder="New supplier name"><button class="btn alt" id="sadd">Add supplier</button></div><div class="tbl"><table><thead><tr><th>Supplier</th><th class="num">Items</th><th></th></tr></thead><tbody id="sl2">' +
         sups.map(function (sp) { var n = S.items.filter(function (i) { return i.supplier_id === sp.id || i.alt_supplier_1_id === sp.id || i.alt_supplier_2_id === sp.id; }).length; return '<tr data-sid="' + sp.id + '"><td><input data-sf value="' + esc(sp.name) + '"></td><td class="num">' + n + '</td><td>' + (n ? '' : '<button class="btn alt sm" data-sdel>Delete</button>') + '</td></tr>'; }).join('') + '</tbody></table></div></details></div>' +
+      secBar() +
       fbar([{ t: 's', k: 'q', ph: 'Search items…' }, { t: 'c', k: 'cat', ph: 'All categories', o: cats() }, { t: 'c', k: 'loc', ph: 'All stock rooms', o: flat('stocked_at') }, { t: 'c', k: 'sup', ph: 'All suppliers', o: supOpts },
         { t: 'c', k: 'need', ph: 'All items', o: [needLabel('nosup', 'No supplier'), needLabel('noreorder', 'No reorder point'), needLabel('nocrit', 'No critical level'), needLabel('nopar', 'No PAR'), needLabel('noloc', 'No location'), needLabel('neg', 'Negative stock'), { value: 'inactive', label: 'Inactive' }] }, { t: 'c', k: 'sort', ph: 'Sort: name (A–Z)', o: SORT_OPTS }], st) +
-      secBar() + '<div class="row" style="margin:0 0 10px"><button class="btn alt sm" id="isug">Suggest levels from usage</button><span class="muted" id="isugn"></span></div>' +
-      '<p class="muted" id="ihint" style="margin:0 0 8px"><span id="icount"></span> · Click a cell. <b>Arrow keys</b> move, <b>Enter</b> or typing edits, <b>Shift</b> + click or arrows selects a range, drag the small square to fill, <b>Ctrl+C</b> / <b>Ctrl+V</b> copy and paste (one value pastes into every selected cell), <b>Delete</b> clears, <b>Ctrl+Z</b> undoes. Changes save by themselves. <span id="isave" class="isave"></span></p>' +
-      '<div class="chips" id="ifilt"></div><div class="sheet-wrap"><table class="sheet items"><colgroup>' + COLS.map(function (c) { return '<col style="width:' + c.w + 'px">'; }).join('') + '</colgroup><thead><tr>' + COLS.map(function (c, ci) { return '<th' + (c.num ? ' class="num"' : '') + '><span class="hn">' + esc(c.h) + '</span><span class="hs"></span><button type="button" class="hm" data-hm="' + ci + '" aria-label="Sort and filter ' + esc(c.h) + '" title="Sort and filter"></button></th>'; }).join('') + '</tr></thead><tbody id="it"></tbody></table></div>';
+      '<div class="row" style="margin:0 0 10px"><button class="tlink" id="isug">Suggest levels from usage</button><span class="muted" id="isugn"></span></div>' +
+      '<p class="muted" id="ihint" style="margin:0 0 8px"><span id="icount"></span> <button type="button" class="tlink touch" id="iall">Show all fields</button><span class="keyhint"> · Click a cell. <b>Arrow keys</b> move, <b>Enter</b> or typing edits, <b>Shift</b> + click or arrows selects a range, drag the small square to fill, <b>Ctrl+C</b> / <b>Ctrl+V</b> copy and paste (one value pastes into every selected cell), <b>Delete</b> clears, <b>Ctrl+Z</b> undoes. Changes save by themselves.</span> <span id="isave" class="isave"></span></p>' +
+      '<div class="chips" id="ifilt"></div><div class="sheet-wrap"><table class="sheet items few"><colgroup>' + COLS.map(function (c) { return '<col style="width:' + c.w + 'px">'; }).join('') + '</colgroup><thead><tr>' + COLS.map(function (c, ci) { return '<th' + (c.num ? ' class="num"' : '') + '><span class="hn">' + esc(c.h) + '</span><span class="hs"></span><button type="button" class="hm" data-hm="' + ci + '" aria-label="Sort and filter ' + esc(c.h) + '" title="Sort and filter"></button></th>'; }).join('') + '</tr></thead><tbody id="it"></tbody></table></div>';
     /* ---------- spreadsheet grid (Google Sheets style): select, arrows, range, drag-fill, copy / paste, undo ---------- */
     var rows = [], G = { a: null, f: null }, undoS = [], redoS = [], pendingSaves = 0, clipM = null, editing = null, dragSel = false, fillDrag = null;
+    $('#iall', box).onclick = function () { this.textContent = $('table.items', box).classList.toggle('few') ? 'Show all fields' : 'Show fewer fields'; };
     var wrap = $('.sheet-wrap', box), tb = $('#it', box), handle = document.createElement('div');
     handle.className = 'fillh'; handle.hidden = true; wrap.appendChild(handle); wrap.tabIndex = 0;
     var SECS = ['Main store', 'Commissary', 'Frozen & packed'];

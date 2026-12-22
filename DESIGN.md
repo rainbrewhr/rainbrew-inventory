@@ -2,11 +2,19 @@
 
 These keep the app from drifting into generic "template" styling. Check a change against them before it ships.
 
-**One accent.** Terracotta (`--accent`, text version `--accent-ink`) is the only brand accent. Green / amber / red are *status* colours, used only to say stock health or request state. "Received" is ink, "released" is the accent. No second hue.
+**One look on every page.** No page has its own styles for buttons, fields, rows or tabs. A change to one is made in the shared rules at the end of `style.css`.
 
-**One grey family.** Warm browns only (`--bg`, `--panel`, `--panel2`, `--line`, `--mute`). No cool blue-greys.
+**One accent.** Navy (`--accent`) marks the main button and the selected tab. Green, amber and red are *status* colours, used only for stock health or request state, always with words. No second hue.
 
-**One radius scale.** 4 (micro: bars, tabs) · 8 (controls, rows, tags) · 12 (cards, tiles) · 20 (sheets, logo tile) · pill (chips, status, floating buttons) · circle (avatars). Nothing else.
+**One grey family.** Cool greys only (`--panel2`, `--line`, `--mute`) on a white page.
+
+**Square, no boxes.** No rounded corners, no shadows on the page, no cards. Space and hairlines group things. Only popups and dropdowns float.
+
+**One size scale.** Set once in `:root`: text 14 px (`--fs`), small text 12.5 px (`--sm`), controls 40 px (`--h`), rows 46 px (`--row`). With a mouse on a PC, controls are 34 px and rows 40 px. Nothing on a page sets its own size.
+
+**One row, one stepper, one main button.** Name on the left, detail on the right, hairline under. Steppers are always − quantity +, and the quantity can be typed. Each screen or request has one navy button; lesser actions (print, CSV, cancel, delete) are underlined text.
+
+**Every screen size.** Under 768 px: menu drawer, one column, filters behind a Filter button, tables become compact rows, the main button stays in view on long lists. 768 to 1023 px: icon sidebar, two columns on Home and Log release. From 1024 px: full sidebar and full tables. Check 320 px to 1920 px, and a phone on its side: the page itself never scrolls sideways.
 
 **No decoration.** No glass / blur, no glows, no mesh or purple gradients, no confetti or sparkles. The only gradient is the rainbow hairline above the sidebar, because the logo has one.
 
@@ -14,11 +22,11 @@ These keep the app from drifting into generic "template" styling. Check a change
 
 **One label per intent.** Receive = "Receive delivery". Request = "New request" (open the form) / "Send request" (submit). Buy = "Request to buy". Count = "Stock count". Waste = "Waste". Log = "Log release" (stock taken without a request); "Release requests" is for stock a station asked for. Pages: Home, Stock, Stock room, Buying, Requests, Records, Manage.
 
-**Emphasis stays in the family.** Emphasise with weight or italic of the same typeface (the greeting name is Fraunces italic). Never drop a different font into a heading.
+**System font.** Weight makes hierarchy, not a second typeface.
 
 **Motion earns its place.** No animation on tab switches (used 100+ times a day). Press feedback is a quick scale-down on press-in. Popups and the side panel animate in under 300 ms. Everything respects reduced motion.
 
-**Readable.** Text contrast at least 4.5:1 on both themes. Tap targets at least 44 px on phones. Quantities use tabular numerals and thousands separators (18,000).
+**Readable.** Text contrast at least 4.5:1 on both themes. Controls and rows are at least 40 px high on touch screens; small icon buttons keep clear space around them. Quantities use tabular numerals and thousands separators (18,000).
 
 **Every state is designed.** Loading shapes match the screen they stand in for. Empty states say how to fill them. Errors are inline and specific (offline has its own message).
 
@@ -26,15 +34,4 @@ These keep the app from drifting into generic "template" styling. Check a change
 
 **Optimistic only after the server agrees.** Stock numbers never change on screen before the database confirms; once it does, the new balance shows immediately and the catalog refreshes in the background. Pressing a tab warms the catalog so the next screen opens faster.
 
-## Square screens (Home, Log release)
-
-These two screens use the newer look; the other pages move to it after staff have tried it. While one is open, `<html>` has the class `nw`, which swaps the tokens. On these screens the rules below replace the accent, grey and radius rules above.
-
-- **No boxes around content.** Spacing and hairlines group things. No rounded corners, no shadows, no cards.
-- **One row.** At least 56 px high with a hairline under it: name on the left, detail on the right.
-- **One control.** 48 px, square, 1 px outline (search, Taken by).
-- **One main button per screen.** 48 px, square, navy fill. Everything else is a row or an underlined text button.
-- **Steppers never change shape.** − quantity + is always there, muted at 0, and the quantity can be typed.
-- **Colour.** Navy for the main button and the selected tab. Amber and red only for stock state, always with words ("2 out", "Only 6 kg in the system").
-- **System font.** Weight makes hierarchy, not a second typeface.
-- **Logging is safe to repeat.** A log keeps one key until the server answers, so trying again after a lost signal never deducts twice.
+**Logging is safe to repeat.** A log keeps one key until the server answers, so trying again after a lost signal never deducts twice.
