@@ -3,66 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#2A1B12">
+<meta name="theme-color" content="#1e1b3a">
 <title>Gabay para sa Staff · Rainbrew Inventory</title>
 <link rel="icon" type="image/png" sizes="32x32" href="app-favicon-32.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@500;600;700&display=swap">
 <style>
 /* Same look as the app: one terracotta accent, warm greys. Mobile first, one column. */
 :root{
-  --bg:#F3EEE6;--panel:#FFFDF9;--panel2:#F7F1E8;--line:#E4DACB;--text:#2A1D14;--mute:#665850;
-  --accent:#B84818;--accent-ink:#A03C0E;--accent-soft:rgba(184,72,24,.1);--dark:#2F1E14;--onDark:#F6EDE2;
+  --bg:#fff;--panel:#fff;--panel2:#f3f4f7;--line:#dcdee6;--text:#1e1b3a;--mute:#5f6077;
+  --accent:#29265a;--accent-ink:#29265a;--accent-soft:#f3f4f7;--dark:#1e1b3a;--onDark:#fff;
   --ok:#27704A;--okbg:#E3F1E8;--warn:#8F5A04;--warnbg:#F6EAD2;--crit:#B3321F;--critbg:#F8E0DB;
-  --display:"Fraunces",Georgia,serif;--sans:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:var(--sans);--sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#1B120C;--panel:#251A12;--panel2:#2E2118;--line:#3B2C20;--text:#F3E9DD;--mute:#B7A899;
-  --accent:#E8804A;--accent-ink:#F0A06F;--accent-soft:rgba(232,128,74,.16);--dark:#120B07;--onDark:#F3E9DD;
+  --bg:#14141c;--panel:#14141c;--panel2:#22222d;--line:#30313f;--text:#efeff6;--mute:#a3a4ba;
+  --accent:#e8e9f0;--accent-ink:#e8e9f0;--accent-soft:#22222d;--dark:#0e0e15;--onDark:#efeff6;
   --ok:#6CC495;--okbg:#1E3427;--warn:#E3B25B;--warnbg:#3A2D14;--crit:#F08E7E;--critbg:#412019;color-scheme:dark}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 var(--sans);padding:0 max(16px,env(safe-area-inset-left)) 64px max(16px,env(safe-area-inset-right))}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);padding:0 max(16px,env(safe-area-inset-left)) 64px max(16px,env(safe-area-inset-right))}
 .wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:28px;padding-top:max(20px,env(safe-area-inset-top))}
 h1,h2,h3{font-family:var(--display);font-weight:600;letter-spacing:-.01em;margin:0;text-wrap:balance}
-h1{font-size:clamp(28px,7vw,38px);line-height:1.12}
-h2{font-size:24px;line-height:1.2}
-h3{font-size:18px}
+h1{font-size:24px;line-height:1.12}
+h2{font-size:18px;line-height:1.2}
+h3{font-size:15px}
 p{margin:0}
 a{color:var(--accent-ink);font-weight:600}
 .mute{color:var(--mute)}
-.lead{font-size:18px;margin-top:10px}
+.lead{font-size:15px;margin-top:10px}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.brand img{width:44px;height:44px;border-radius:10px;background:#fff}
+.brand img{width:44px;height:44px;background:#fff}
 .brand b{font:600 17px var(--display)}
-.open{display:flex;gap:18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.open{display:flex;gap:18px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:16px}
 .open .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
 .url{font-weight:700;overflow-wrap:anywhere}
-#qr{width:116px;height:116px;flex:none;background:#fff;padding:6px;border-radius:10px;display:grid;place-items:center}
+#qr{width:116px;height:116px;flex:none;background:#fff;padding:6px;display:grid;place-items:center}
 #qr canvas,#qr img{width:100%!important;height:100%!important}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:10px;background:var(--accent);color:#fff;font:700 16px var(--sans);text-decoration:none;border:0;cursor:pointer;width:fit-content}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;background:var(--accent);color:var(--bg);font:700 16px var(--sans);text-decoration:none;border:0;cursor:pointer;width:fit-content}
 .btn.alt{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
-.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:14px}
+.step{background:var(--panel);border:1px solid var(--line);padding:18px 18px 20px;display:flex;flex-direction:column;gap:14px}
 .step>header{display:flex;gap:12px;align-items:center}
-.n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--dark);color:var(--onDark);display:grid;place-items:center;font:700 16px var(--sans)}
+.n{flex:none;width:34px;height:34px;background:var(--dark);color:var(--onDark);display:grid;place-items:center;font:700 16px var(--sans)}
 ol,ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
 li::marker{color:var(--accent-ink);font-weight:700}
 .shots{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
 figure{margin:0;display:flex;flex-direction:column;gap:6px;align-items:center;max-width:250px}
-figure img{width:100%;height:auto;border-radius:22px;border:6px solid var(--dark);display:block;background:var(--panel2)}
+figure img{width:100%;height:auto;border:6px solid var(--dark);display:block;background:var(--panel2)}
 figcaption{font-size:14px;color:var(--mute);text-align:center}
-.tip{background:var(--accent-soft);border-radius:10px;padding:12px 14px;font-size:16px}
+.tip{background:var(--accent-soft);padding:12px 14px;font-size:16px}
 .tip b{color:var(--accent-ink)}
-.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:14px;font-weight:700;white-space:nowrap}
+.pill{display:inline-block;padding:1px 10px;font-size:14px;font-weight:700;white-space:nowrap}
 .pill.p{background:var(--warnbg);color:var(--warn)}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--critbg);color:var(--crit)}.pill.m{background:var(--panel2);color:var(--mute);border:1px solid var(--line)}
 table{border-collapse:collapse;width:100%}
 td{padding:9px 0;border-top:1px solid var(--line);vertical-align:top}
 td:first-child{width:1%;white-space:nowrap;padding-right:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 16px}
+details{background:var(--panel);border:1px solid var(--line);padding:0 16px}
 summary{cursor:pointer;font-weight:700;padding:14px 0;min-height:48px;display:flex;align-items:center}
 details[open] summary{border-bottom:1px solid var(--line);margin-bottom:12px}
 details p{padding-bottom:14px}
-.staffonly{background:var(--dark);color:var(--onDark);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.staffonly{background:var(--dark);color:var(--onDark);padding:18px;display:flex;flex-direction:column;gap:10px}
 .staffonly a{color:#F0A06F}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:520px){.open{flex-direction:column-reverse;align-items:flex-start}.two{grid-template-columns:1fr}}
@@ -124,7 +123,7 @@ details p{padding-bottom:14px}
     <figure><img src="guide/3b-request-filled.jpg" alt="Request na may dalawang item at quantity" loading="lazy"><figcaption>Ilagay ang dami</figcaption></figure>
   </div>
   <ol>
-    <li>Pindutin ang malaking <b>+</b> sa kanang-ibaba. Nakahanda na ang <b>Search</b> kaya puwede ka nang mag-type.</li>
+    <li>Pindutin ang <b>Requests</b> sa menu (☰), tapos ang <b>New request</b>. Nakahanda na ang <b>Search</b> kaya puwede ka nang mag-type.</li>
     <li>I-type ang pangalan ng item (hal. <b>coffee</b>) at pindutin ito sa listahan.</li>
     <li>Ilagay ang <b>Qty</b> gamit ang <b>+</b> at <b>−</b>, o i-type ang numero.</li>
     <li>Ulitin para sa iba pang item.</li>
@@ -149,7 +148,7 @@ details p{padding-bottom:14px}
 <section class="step" id="s6">
   <header><span class="n">6</span><h2>Kapag ubos na sa stock room</h2></header>
   <div class="shots"><figure><img src="guide/6-request-to-buy.jpg" alt="Request to buy screen" loading="lazy"><figcaption>Request to buy</figcaption></figure></div>
-  <p>Kung ang stock room mismo ang kulang, pindutin ang <b>kariton</b> sa itaas ng <b>+</b> (o ang tab na <b>Request to buy</b>). Pareho ito ng New request: hanapin ang item, ilagay ang dami, at <b>Send buy request</b>. Makikita agad ito ng procurement.</p>
+  <p>Kung ang stock room mismo ang kulang, pindutin ang <b>Requests</b>, tapos ang tab na <b>Request to buy</b>. Pareho ito ng New request: hanapin ang item, ilagay ang dami, at <b>Send buy request</b>. Makikita agad ito ng procurement.</p>
 </section>
 
 <section class="step" id="s7">

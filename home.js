@@ -27,17 +27,18 @@
       return can(tab) ? '<button type="button" class="nrow" data-go="' + tab + '">' + R.icon(icon) + '<span class="nt">' + label + '</span><span class="nside">' + (side || '') + '</span></button>' : '';
     }
     var stock = [out ? '<span class="n-out">' + out + ' out</span>' : '', low ? '<span class="n-low">' + low + ' low</span>' : ''].filter(Boolean).join(', ') || 'All in stock';
-    box.className = 'npage';
-    box.innerHTML = '<button type="button" class="nmain" data-go="log">Log release</button>' +
+    box.className = 'npage nhome';
+    box.innerHTML = '<div><button type="button" class="nmain" data-go="log">Log release</button>' +
       row('req', 'plus', 'Request stock') +
+      row('buyreq', 'buy', 'Request to buy') +
       (d.waiting ? row('release', 'release', 'Release requests', d.waiting + ' waiting') : '') +
       row('count', 'count', 'Count stock', d.last_count ? 'Last count ' + dayFmt.format(new Date(d.last_count)) : '') +
       row('stock', 'stock', 'Stock', stock) +
-      '<button type="button" class="nrow nmore" id="hm">' + R.icon('menu') + '<span class="nt">More</span></button>' +
-      '<h2>Released today</h2>' +
+      '<button type="button" class="nrow nmore" id="hm">' + R.icon('menu') + '<span class="nt">More</span></button></div>' +
+      '<div><h2>Released today</h2>' +
       (d.today.length ? d.today.map(function (t) { return '<button type="button" class="nrow" data-item="' + t.item_id + '"><span class="nt">' + esc(t.name) + '</span><span class="nside">' + esc(amount(t.qty, t.unit) + (t.who ? ', ' + t.who : '')) + '</span></button>'; }).join('')
         : '<p class="nnote">Nothing released yet today.</p>') +
-      (d.today.length >= 10 && can('reports') ? '<button type="button" class="nlink" data-go="reports">See all in Reports</button>' : '');
+      (d.today.length >= 10 && can('reports') ? '<button type="button" class="nlink" data-go="reports">See all in Reports</button>' : '') + '</div>';
     box.onclick = function (e) {
       var g = e.target.closest('[data-go]'); if (g) return R.show(g.dataset.go);
       var i = e.target.closest('[data-item]'); if (i) return R.openItem(i.dataset.item);
