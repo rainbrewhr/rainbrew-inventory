@@ -20,7 +20,7 @@ These keep the app from drifting into generic "template" styling. Check a change
 
 **Icons, not emoji.** Every icon is from the inline icon set in `app.js`. No emoji or symbol characters as icons (plain `+` inside a `<select>` option is fine).
 
-**One label per intent.** Receive = "Receive delivery". Request = "New request" (open the form) / "Send request" (submit). Buy = "Request to buy". Count = "Stock count". Waste = "Waste". Log = "Log release" (stock taken without a request); "Release requests" is for stock a station asked for. Pages: Home, Stock, Stock room, Buying, Requests, Records, Manage.
+**One label per intent.** Receive = "Receive delivery". Request = "New request" (open the form) / "Send request" (submit). Buy = "Request to buy". Count = "Stock count". Waste = "Waste". Log = "Log release" (stock taken without a request); Photo of a paper = "Scan paper"; "Release requests" is for stock a station asked for. Pages: Home, Stock, Stock room, Buying, Requests, Records, Manage.
 
 **System font.** Weight makes hierarchy, not a second typeface.
 
