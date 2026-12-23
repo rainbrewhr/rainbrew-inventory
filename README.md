@@ -11,6 +11,7 @@ First-time setup: create an account choosing "Admin / first-time setup", confirm
 ## Files
 - `config.js` — Supabase URL and publishable key (safe in the repo; row-level security protects the data)
 - `app.js`, `style.css` — the shared client; `vendor/supabase.js` — supabase-js 2.45.4
+- `scan.js` + `supabase/functions/scan-paper` — Scan paper (Admin only for now): Google Gemini reads a photo, a person checks the lines, `save_scan` posts them. Needs the Edge Function secret `GEMINI_API_KEY`; `GEMINI_MODEL` is optional
 - `supabase/migrations/002_app_functions.sql` — sign-up approval + the atomic actions (release, receive, count, waste, request)
 
 Stock is never typed in: it is the sum of `stock_movements`, so every change is traceable to a request or count ID.

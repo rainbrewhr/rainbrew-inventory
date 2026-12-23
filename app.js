@@ -12,8 +12,8 @@
   var REQUESTERS = ['Admin', 'Stock Keeper', 'Station Staff', 'Requester'];
 
   var APPS = {
-    all: { title: '', tabs: ['home', 'log', 'dash', 'stock', 'release', 'prod', 'receive', 'buy', 'req', 'buyreq', 'mine', 'waste', 'swaste', 'count', 'reports', 'items', 'places', 'users', 'history'] },
-    admin: { title: 'Admin', tabs: ['home', 'log', 'dash', 'stock', 'release', 'prod', 'receive', 'buy', 'req', 'buyreq', 'waste', 'count', 'reports', 'items', 'places', 'users', 'history'] },
+    all: { title: '', tabs: ['home', 'log', 'scan', 'dash', 'stock', 'release', 'prod', 'receive', 'buy', 'req', 'buyreq', 'mine', 'waste', 'swaste', 'count', 'reports', 'items', 'places', 'users', 'history'] },
+    admin: { title: 'Admin', tabs: ['home', 'log', 'scan', 'dash', 'stock', 'release', 'prod', 'receive', 'buy', 'req', 'buyreq', 'waste', 'count', 'reports', 'items', 'places', 'users', 'history'] },
     stockkeeper: { title: 'Stock Keeper', tabs: ['home', 'log', 'release', 'prod', 'receive', 'waste', 'count', 'stock', 'dash', 'reports', 'history'] },
     procurement: { title: 'Procurement', tabs: ['home', 'log', 'buy', 'release', 'receive', 'stock', 'dash', 'reports', 'history'] },
     request: { title: 'Request', tabs: ['req', 'buyreq', 'mine', 'stock', 'swaste'] }
@@ -21,6 +21,7 @@
   var TABS = {
     home: { label: 'Home', roles: OPS, view: function (b) { return RB.views.home(b); } },
     log: { label: 'Log release', roles: OPS, view: function (b) { return RB.views.log(b); } },
+    scan: { label: 'Scan paper', roles: ['Admin'], view: function (b) { return RB.views.scan(b); } }, // Admin only until the reading is proven on real papers
     dash: { label: 'Dashboard', roles: OPS.concat('Viewer'), view: vDash },
     release: { label: 'Release requests', roles: OPS, view: function (b) { return RB.views.release(b); } },
     prod: { label: 'Production', roles: ['Admin', 'Stock Keeper'], view: function (b) { return RB.views.prod(b); } },
@@ -54,6 +55,7 @@
 
   /* ---------- icons (Lucide paths, inlined so there is nothing extra to load) ---------- */
   var ICONS = {
+    scan: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
     home: '<path d="M3 10.5L12 3l9 7.5V21h-6v-7H9v7H3z"/>',
     dash: '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',
     stock: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
@@ -89,13 +91,13 @@
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
   };
-  var TAB_ICON = { home: 'home', log: 'release', prod: 'prod', dash: 'dash', stock: 'stock', release: 'release', receive: 'receive', buy: 'buy', req: 'req', buyreq: 'buyreq', waste: 'waste', count: 'count', reports: 'reports', items: 'items', places: 'places', users: 'users', history: 'history', mine: 'mine', swaste: 'waste' };
+  var TAB_ICON = { home: 'home', log: 'release', scan: 'scan', prod: 'prod', dash: 'dash', stock: 'stock', release: 'release', receive: 'receive', buy: 'buy', req: 'req', buyreq: 'buyreq', waste: 'waste', count: 'count', reports: 'reports', items: 'items', places: 'places', users: 'users', history: 'history', mine: 'mine', swaste: 'waste' };
   function icon(name, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>'; }
   function initials(name) { return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (p) { return p[0].toUpperCase(); }).join('') || '?'; }
 
   // Sidebar pages; each page groups related screens as tabs inside it.
   var PAGES = [
-    { id: 'home', label: 'Home', sub: 'Log release, today', icon: 'home', tabs: ['home', 'log'] },
+    { id: 'home', label: 'Home', sub: 'Log release, today', icon: 'home', tabs: ['home', 'log', 'scan'] },
     { id: 'stock', label: 'Stock', sub: 'Levels and item details', icon: 'stock', tabs: ['stock'] },
     { id: 'room', label: 'Stock room', sub: 'Release, production, count', icon: 'room', tabs: ['release', 'prod', 'count', 'waste'] },
     { id: 'buying', label: 'Buying', sub: 'Buy list and deliveries', icon: 'buy', tabs: ['buy', 'receive'] },
@@ -129,7 +131,7 @@
     try { await fn(); } catch (e) { toast((e && e.message) || String(e), true); }
     finally { if (btn) btn.disabled = false; }
   }
-  var READ_ONLY_RPC = { catalog: 1, release_home: 1, next_id: 1, push_public_key: 1, save_push_subscription: 1, delete_push_subscription: 1 };
+  var READ_ONLY_RPC = { catalog: 1, release_home: 1, scan_twin: 1, next_id: 1, push_public_key: 1, save_push_subscription: 1, delete_push_subscription: 1 };
   async function rpc(name, args) {
     var r = await sb.rpc(name, args || {});
     if (r.error) throw new Error(r.error.message);
@@ -651,7 +653,7 @@
     table: '<div class="sk sk-filters"></div><div class="sk-rows">' + SK_ROWS(7) + '</div>',
     form: '<div class="sk sk-form"></div>'
   };
-  var SK_KIND = { log: 'table', home: 'table', dash: 'dash', req: 'form', buyreq: 'form', waste: 'form', swaste: 'form', receive: 'form', reports: 'form' };
+  var SK_KIND = { log: 'table', scan: 'form', home: 'table', dash: 'dash', req: 'form', buyreq: 'form', waste: 'form', swaste: 'form', receive: 'form', reports: 'form' };
   function skeletonFor(tab) { return SKELETONS[SK_KIND[tab] || 'table']; }
   var dateFmt = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric' });
   function paintNav(tab) {
@@ -662,7 +664,7 @@
     main.dataset.tab = tab;
     document.body.classList.toggle('is-home', tab === 'home');
     var on = $('#subnav .on'); if (on) $('#subnav').scrollLeft = on.offsetLeft - 60; // keep the current tab in view on phones
-    $('#ptitle').textContent = tab === 'home' ? 'Hi, ' + (String(S.profile.name || '').split(' ')[0]) : tab === 'log' ? 'Log release' : pg ? pg.label : TABS[tab].label;
+    $('#ptitle').textContent = tab === 'home' ? 'Hi, ' + (String(S.profile.name || '').split(' ')[0]) : tab === 'log' || tab === 'scan' ? TABS[tab].label : pg ? pg.label : TABS[tab].label;
     $('#psub').textContent = tab !== 'home' ? '' : dateFmt.format(new Date());
     document.title = TABS[tab].label + ' · ' + BRAND;
   }
@@ -1009,7 +1011,7 @@
   /* ---------- hooks for extras.js ---------- */
   window.RB = {
     S: S, sb: sb, OPS: OPS, TABS: TABS, views: {}, esc: esc, fmt: fmt, when: when, $: $, role: role, toast: toast, act: act, rpc: rpc, q: q,
-    recalc: recalc, refreshAlerts: function () { paintBell(); }, opts: opts, pill: pill, icon: icon, ui: { popup: popup, confirm: confirmBox, ask: askText, copy: copyBox, empty: emptyState }, openItem: openItem, takeNav: takeNav, allowed: function () { return S.allowed; }, current: function () { return cur; }, TAB_ICON: TAB_ICON, markDirty: function () { S.catDirty = true; }, lineBuilder: lineBuilder, loadCatalog: loadCatalog, stations: stations, suppliers: suppliers, show: show,
+    recalc: recalc, refreshAlerts: function () { paintBell(); }, opts: opts, pill: pill, icon: icon, ui: { popup: popup, confirm: confirmBox, ask: askText, copy: copyBox, empty: emptyState }, openItem: openItem, takeNav: takeNav, allowed: function () { return S.allowed; }, current: function () { return cur; }, TAB_ICON: TAB_ICON, markDirty: function () { S.catDirty = true; }, lineBuilder: lineBuilder, newProduct: newProduct, loadCatalog: loadCatalog, stations: stations, suppliers: suppliers, show: show,
     openDrawer: openDrawer, requestSelect: requestSelect, supOptions: supOptions, UNITS: UNITS, prefill: null, openLines: openLines, unitFor: unitFor, suggested: suggested, current: function () { return cur; }
   };
 

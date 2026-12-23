@@ -29,6 +29,7 @@
     var stock = [out ? '<span class="n-out">' + out + ' out</span>' : '', low ? '<span class="n-low">' + low + ' low</span>' : ''].filter(Boolean).join(', ') || 'All in stock';
     box.className = 'npage nhome';
     box.innerHTML = '<div><button type="button" class="nmain" data-go="log">Log release</button>' +
+      row('scan', 'scan', 'Scan paper') +
       row('req', 'plus', 'Request stock') +
       row('buyreq', 'buy', 'Request to buy') +
       (d.waiting ? row('release', 'release', 'Release requests', d.waiting + ' waiting') : '') +
