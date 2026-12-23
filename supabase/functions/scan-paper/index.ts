@@ -1,6 +1,6 @@
 // Reads a photo of a release log, delivery receipt or stock request with Google Gemini and returns its lines.
 // It never writes stock: a person checks the lines in the app, then save_scan posts them.
-// Needs one secret: GEMINI_API_KEY. GEMINI_MODEL is optional; without it the newest stable Flash model is used.
+// Needs one secret, GEMINI_API_KEY, in the Vault or in the Edge Function secrets. GEMINI_MODEL is optional; without it the newest stable Flash-Lite is used, then Flash.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const API = "https://generativelanguage.googleapis.com/v1beta/";
@@ -34,8 +34,8 @@ async function pickModels(key: string): Promise<string[]> {
   const all = ((await r.json()).models ?? []).map((m: { name: string }) => m.name.replace("models/", ""));
   const newest = (re: RegExp) => all.filter((n: string) => re.test(n)).sort((a: string, b: string) => parseFloat(b.slice(7)) - parseFloat(a.slice(7)));
   const own = Deno.env.get("GEMINI_MODEL");
-  // two full Flash models, then the lighter one, which has a bigger free daily allowance
-  const list = [...(own ? [own] : []), ...newest(/^gemini-\d+(\.\d+)?-flash$/).slice(0, 2), ...newest(/^gemini-\d+(\.\d+)?-flash-lite$/).slice(0, 1)];
+  // Flash-Lite first: it answers in seconds and has a bigger free daily allowance. The full Flash models are often overloaded, so they are the backup
+  const list = [...(own ? [own] : []), ...newest(/^gemini-\d+(\.\d+)?-flash-lite$/).slice(0, 1), ...newest(/^gemini-\d+(\.\d+)?-flash$/).slice(0, 3)];
   if (!list.length) throw new Error("no model");
   return models = list;
 }
@@ -63,12 +63,12 @@ Items:
 ${names.map((n, i) => (i + 1) + ". " + n).join("\n")}`;
 }
 
-async function ask(model: string, key: string, text: string, image: string, schema: boolean) {
+async function ask(model: string, key: string, text: string, image: string, schema: boolean, end: number) {
   return await fetch(API + "models/" + model + ":generateContent", {
-    method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, signal: AbortSignal.timeout(45000),
+    method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, signal: AbortSignal.timeout(Math.max(1000, Math.min(45000, end - Date.now()))),
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ inlineData: { mimeType: "image/jpeg", data: image } }, { text }] }],
-      generationConfig: { responseMimeType: "application/json", ...(schema ? { responseSchema: SCHEMA } : {}) },
+      generationConfig: { responseMimeType: "application/json", ...(schema ? { responseSchema: SCHEMA, ...(/lite/.test(model) ? { thinkingConfig: { thinkingLevel: "high" } } : {}) } : {}) },
     }),
   });
 }
@@ -78,13 +78,17 @@ const num = (v: unknown) => { const x = typeof v === "number" ? v : parseFloat(S
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const end = Date.now() + 110_000; // the platform stops the function at 150 s, without an answer
   try {
+    // take in the whole upload first: answering while the photo is still arriving can leave the request hanging
+    if (Number(req.headers.get("Content-Length") ?? 0) > 6_000_000) return reply({ error: "bad_photo" });
+    const body = await Promise.race([req.json().catch(() => ({})), new Promise<null>((done) => setTimeout(done, 40_000, null))]);
+    if (!body) { console.error("scan-paper: upload too slow"); return reply({ error: "busy" }); }
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: role } = await sb.rpc("app_role");
     if (role !== "Admin") return reply({ error: "role" });
-    const key = Deno.env.get("GEMINI_API_KEY");
+    const key = Deno.env.get("GEMINI_API_KEY") || (await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).rpc("scan_key")).data;
     if (!key) return reply({ error: "no_key" });
-    const body = await req.json().catch(() => ({}));
     if (!KIND[body.kind] || typeof body.image !== "string" || body.image.length > 5_600_000 || !/^\/9j\//.test(body.image)) return reply({ error: "bad_photo" });
 
     const { data: items, error } = await sb.rpc("catalog");
@@ -94,9 +98,10 @@ Deno.serve(async (req) => {
 
     let res: Response | null = null, limited = false, last = 0;
     for (const m of await pickModels(key)) {
+      if (end - Date.now() < 10_000) break;
       try {
-        res = await ask(m, key, text, body.image, true);
-        if (res.status === 400) res = await ask(m, key, text, body.image, false); // the prompt alone also describes the JSON
+        res = await ask(m, key, text, body.image, true, end);
+        if (res.status === 400) res = await ask(m, key, text, body.image, false, end); // the prompt alone also describes the JSON
       } catch (e) { console.error("scan-paper", m, String(e)); res = null; continue; }
       if (res.ok) break;
       last = res.status; limited ||= last === 429;
